@@ -1,5 +1,7 @@
 # Stellar Cartography
 
+The project code is licensed under [GPL-3.0-only](LICENSE). Three.js and font licenses are in `vendor/` and `assets/fonts/`.
+
 [Explore the galaxy](https://vincere-mori.github.io/stellar-cartography/) | [Русский](README.md)
 
 A browser-based space atlas with a navigation-console feel. Pick a destination on the Milky Way map, travel to it, then explore its 3D model.
