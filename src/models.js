@@ -234,7 +234,7 @@ export function makeBackground() {
   const positions = [],
     colors = [],
     sizes = [];
-  for (let i = 0; i < 4800; i++) {
+  for (let i = 0; i < 8400; i++) {
     const angle = random() * Math.PI * 2,
       y = random() * 2 - 1;
     const r = 180 + random() * 120,
@@ -246,7 +246,7 @@ export function makeBackground() {
       0.4 + random() * 0.45,
     );
     colors.push(c.r, c.g, c.b);
-    sizes.push(0.34 + Math.pow(random(), 10) * 1.35);
+    sizes.push(0.51 + Math.pow(random(), 9) * 1.92);
   }
   return particles(positions, colors, sizes, 0.75);
 }

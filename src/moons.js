@@ -249,6 +249,8 @@ export function placeMoon(moon, body, plane, time) {
   body.quaternion.setFromAxisAngle(yAxis, angle - moon.phase).premultiply(plane);
 }
 
+const orbitOpacity = 0.115;
+
 export class MoonSystem {
   constructor(parent, container, select, shadows) {
     this.plane = planeFor(parent);
@@ -321,11 +323,19 @@ export class MoonSystem {
         item === this.focus && this.mode === "close" ? 1 : 0,
         blend,
       );
-      const opacity = this.focus || !this.show ? 0 : this.wide ? 0.31 : 0.115;
+      const opacity = this.focus || !this.show ? 0 : this.wide ? 0.31 : orbitOpacity;
       line.material.opacity = THREE.MathUtils.lerp(line.material.opacity, opacity, blend);
       line.visible = line.material.opacity > 0.003;
       if (this.focus || !this.show) button.hidden = true;
     }
+  }
+
+  setLunarScale(factor) {
+    const { body, moon, line } = this.bodies[0];
+    line.material.opacity = this.show ? orbitOpacity * factor : 0;
+    body.visible = factor > 0;
+    body.scale.setScalar(moon.size * factor);
+    if (this.shadows) this.shadows[0].w = moon.size * factor;
   }
 
   project(camera, width, height, planetRadius) {
@@ -350,7 +360,8 @@ export class MoonSystem {
         projected.z > 1 ||
         projected.z < -1 ||
         x < 10 ||
-        (width >= 1000 && x < 170 && Math.abs(y - height * 0.5) < 170) ||
+        (width >= 1000 && x < width * 0.28 && y > 70 && y < height - 100) ||
+        (width > 540 && x > width - 72 && Math.abs(y - height * 0.5) < 160) ||
         x > width - 10 ||
         y < 60 ||
         y > height - 55;
@@ -377,7 +388,7 @@ export class MoonSystem {
           u >= 39 &&
           u <= width - 39 &&
           v > 58 &&
-          v < height - 57 &&
+          v < height - (width < 760 ? 90 : 69) &&
           !occupied.some(([a, b]) => Math.abs(a - u) < 82 && Math.abs(b - v) < 23) &&
           !visible.some(
             (m) =>

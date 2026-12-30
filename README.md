@@ -9,6 +9,14 @@
 
 [![Карта Млечного Пути](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
+## Между планетами
+
+Откройте [Землю](https://vincere-mori.github.io/stellar-cartography/#earth/full) и выберите Сатурн на нижней шкале. Земля и Луна постепенно отдалятся. У Сатурна уже на подлёте видны кольца и спутники. Расстояния сжаты, чтобы обе планеты поместились в кадре.
+
+Кнопка "Планеты" открывает выбранную на карте планету. Если выбран другой объект, вы вернётесь к последней посещённой планете. На телефоне шкалу можно листать.
+
+[![Перелёт с Земли к Сатурну](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#earth/full)
+
 ## Спутники
 
 На [орбите Юпитера](https://vincere-mori.github.io/stellar-cartography/#jupiter/full) выберите Европу, а затем Ио. Во время перелёта можно вращать камеру и менять масштаб. Если спутник за планетой, нажмите на его миниатюру или найдите его в каталоге. [Общий план орбит](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons) показывает все четыре спутника. Esc возвращает к Юпитеру.
@@ -19,7 +27,7 @@
 
 <p align="center">
   <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/europa"><img src="docs/europa.jpg" alt="Ледяная кора Европы" width="49%"></a>
-  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/io"><img src="docs/io.jpg" alt="Ио на фоне Юпитера" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/io"><img src="docs/io.jpg" alt="Вулканическая поверхность Ио" width="49%"></a>
 </p>
 
 На [Титане](https://vincere-mori.github.io/stellar-cartography/#saturn/titan) выберите [«Под дымкой»](https://vincere-mori.github.io/stellar-cartography/#saturn/titan/infrared). Сквозь облака проступит поверхность, которую Cassini снял в ближнем инфракрасном диапазоне.
@@ -105,8 +113,6 @@
 Добавляйте остановки через **Shift + клик**. На телефоне выберите объект и нажмите "В маршрут". Во вкладке "Маршрут" расставьте остановки по порядку и нажмите "В путь". Если список пуст, можно выбрать готовый маршрут из пяти остановок от Солнца до центра галактики.
 
 После прибытия нажмите **Enter**, чтобы перейти к следующей остановке. Если отменить перелёт, остановка останется в списке. Браузер запоминает маршрут и журнал наблюдений.
-
-[![Перелёт к Сатурну](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#saturn)
 
 | Управление | Действие |
 | --- | --- |

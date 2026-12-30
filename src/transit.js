@@ -97,3 +97,47 @@ export function transitLayer() {
   scene.add(screen);
   return scene;
 }
+
+const { smoothstep, smootherstep } = THREE.MathUtils;
+const orbitAngle = -Math.atan(0.3);
+const arrival = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), orbitAngle);
+const tilt = new THREE.Quaternion();
+const down = new THREE.Vector3(0, 0, 1);
+
+// модели остаются в локальных системах координат, чтобы сохранить тени и атмосферу.
+// оба прохода рисуем с одной ориентацией и общей глубиной.
+function frameBody(camera, viewer, x, y, depth) {
+  // сдвиг оптической оси уменьшает растяжение дисков у края экрана
+  const lens = camera.projectionMatrix.copy(viewer.projectionMatrix).elements;
+  const pan = 0.76;
+  lens[8] += 2 * x * pan;
+  lens[9] += 2 * y * pan;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  camera.quaternion.copy(viewer.quaternion);
+  camera.position
+    .set((x * 2 * (1 - pan)) / lens[0], (y * 2 * (1 - pan)) / lens[5], 1)
+    .multiplyScalar(depth)
+    .applyQuaternion(camera.quaternion);
+}
+
+export function passage(t, start, orientation, direction, distance, viewer, outgoing, incoming) {
+  const k = smoothstep(t, 0, 1);
+  const arc = Math.sin(k * Math.PI);
+  const center = -viewer.projectionMatrix.elements[8] / 2;
+  const heading = viewer.quaternion.copy(orientation).slerp(arrival, smootherstep(t, 0, 0.9));
+  heading.multiply(tilt.setFromAxisAngle(down, -direction * 0.075 * arc));
+  viewer.position.set(0, 0, THREE.MathUtils.lerp(start, distance, k)).applyQuaternion(heading);
+
+  // расстояния сжаты, а видимый размер меняется за счёт перспективы
+  const dx = direction * (0.57 - 0.066 * arc);
+  const dy = viewer.aspect < 0.96 ? 0.285 : 0.162;
+  const drift = center * 2 * k * (1 - k);
+  const fromX = (dx + center) * k + drift;
+  const toX = (center - dx) * (1 - k) + drift;
+  const fromY = -dy * k + 0.032 * arc;
+  const toY = dy * (1 - k) + 0.032 * arc;
+  const depthOut = start / ((1 - k) ** 1.35 * 0.99 + 0.01);
+  const depthIn = distance / (k ** 1.35 * 0.99 + 0.01);
+  frameBody(outgoing, viewer, fromX, fromY, depthOut);
+  frameBody(incoming, viewer, toX, toY, depthIn);
+}

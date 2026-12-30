@@ -3,7 +3,7 @@ import { MoonSystem } from "./moons.js";
 import { moonsOf } from "./satellites.js";
 import { animateModel } from "./motion.js";
 import * as THREE from "three";
-import { transitLayer, journey, advanceFlight } from "./transit.js";
+import { transitLayer, journey, advanceFlight, passage } from "./transit.js";
 import { OrbitControls } from "../vendor/OrbitControls.js";
 import {
   makeGalaxy,
@@ -13,7 +13,9 @@ import {
   glow,
   blackHoleFragment,
 } from "./models.js";
-import { getObject, objects } from "./catalog.js";
+import { getObject, objects, solarRoute } from "./catalog.js";
+
+const passageSeconds = 5.8;
 
 export class SpaceScene {
   static async create(container, callbacks) {
@@ -205,7 +207,15 @@ export class SpaceScene {
       this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.fov = this.activeObject ? 44 : 30;
-    this.camera.updateProjectionMatrix();
+    if (
+      this.activeObject &&
+      solarRoute.includes(this.activeObject.id) &&
+      width >= 1000 &&
+      window.innerHeight > 540 &&
+      !document.body.classList.contains("cinematic")
+    )
+      this.camera.setViewOffset(width, height, -width * 0.105, 0, width, height);
+    else this.camera.clearViewOffset();
     this.renderer.getDrawingBufferSize(this.blackHoleMaterial.uniforms.uResolution.value);
     this.scene.traverse((child) => {
       if (child.material?.uniforms?.uHeight) child.material.uniforms.uHeight.value = height * dpr;
@@ -508,6 +518,150 @@ export class SpaceScene {
     return entry;
   }
 
+  makeSystem(object, model) {
+    if (!moonsOf(object.id).length) return null;
+    const system = new MoonSystem(
+      object.id,
+      this.container,
+      this.callbacks.onMoon,
+      model.children[0].material.uniforms.satellites?.value,
+    );
+    system.show = true;
+    return system;
+  }
+
+  startPassage(flight) {
+    const model = flight.entry.model;
+    const stage = new THREE.Scene();
+    stage.add(model);
+    const system = this.makeSystem(flight.object, model);
+    if (system) stage.add(system.group);
+    animateModel(model, this.bodyTime, 0, "full", true);
+    const direction = Math.sign(
+      solarRoute.indexOf(flight.object.id) - solarRoute.indexOf(this.activeObject.id),
+    );
+    flight.pair = {
+      stage,
+      system,
+      direction,
+      departure: new THREE.Scene(),
+      outgoing: this.camera.clone(),
+      incoming: this.camera.clone(),
+      orientation: this.camera.quaternion.clone(),
+      initial: this.camera.position.length(),
+      aspect: this.camera.aspect,
+      yaw: this.background.rotation.y,
+      exit: null,
+      lead: 0,
+    };
+    // первый участок уводит камеру от спутника или от колец
+    if (
+      flight.target.lengthSq() > 0.0001 ||
+      this.camera.position.length() > this.orbitDistance(this.activeObject) * 1.7
+    ) {
+      const center = new THREE.Vector3();
+      const offset = new THREE.Vector3(0, 0.3, 1).multiplyScalar(
+        this.orbitDistance(this.activeObject),
+      );
+      const axis = this.system?.axis || new THREE.Vector3(0, 1, 0);
+      const source = this.system?.focus;
+      const onMoon = source && source.body.position.distanceToSquared(flight.target) < 0.0001;
+      flight.pair.lead = 2;
+      flight.pair.exit = approach(
+        flight.start,
+        flight.target,
+        center,
+        offset,
+        axis,
+        onMoon ? source : null,
+        this.nearest,
+      );
+      if (this.system) {
+        this.system.show = false;
+        this.system.focus = null;
+      }
+    }
+  }
+
+  flyBetween(elapsed) {
+    const f = this.flight;
+    const pair = f.pair;
+    const camera = this.camera;
+    const dt = Math.min(elapsed, 0.22);
+    const step = this.still ? 0 : dt;
+    pair.system?.update(step, dt);
+    animateModel(f.entry.model, this.bodyTime, step, "full", this.still);
+    if (pair.exit) {
+      const exit = pair.exit;
+      if (exit.source) exit.origin.copy(exit.source.body.position);
+      flyTo(exit, (dt * exit.duration) / pair.lead, camera.position, this.controls.target);
+      this.callbacks.onTransit?.((exit.t * pair.lead) / (pair.lead + passageSeconds));
+      camera.lookAt(this.controls.target);
+      if (exit.t === 1) {
+        pair.exit = null;
+        pair.orientation.copy(camera.quaternion);
+        pair.initial = camera.position.length();
+        pair.aspect = camera.aspect;
+      }
+      this.renderObject();
+      return;
+    }
+
+    if (!pair.departure.children.length) {
+      pair.departure.add(this.objectGroup);
+      if (this.system) pair.departure.add(this.system.group);
+    }
+    const progress = Math.min(f.entry.ready ? 1 : 0.095, f.progress + dt / passageSeconds);
+    f.progress = progress;
+    if (progress === 1) {
+      this.finishFlight();
+      this.renderObject();
+      return;
+    }
+    const start = (pair.initial * Math.min(pair.aspect, 1)) / Math.min(camera.aspect, 1);
+    const end = this.orbitDistance(f.object) * Math.hypot(1, 0.3);
+    passage(
+      progress,
+      start,
+      pair.orientation,
+      pair.direction,
+      end,
+      camera,
+      pair.outgoing,
+      pair.incoming,
+    );
+
+    const k = THREE.MathUtils.smoothstep(progress, 0, 1);
+    this.background.rotation.y = pair.yaw - pair.direction * 0.48 * k;
+    this.background.material.uniforms.uTime.value = this.time;
+    this.callbacks.onTransit?.(
+      (pair.lead + progress * passageSeconds) / (pair.lead + passageSeconds),
+    );
+    // при переходе к полной модели Луны убираем её орбитальную копию
+    if (this.activeObject.id === "earth" && f.object.id === "moon")
+      this.system.setLunarScale(1 - THREE.MathUtils.smoothstep(progress, 0, 0.22));
+    if (this.activeObject.id === "moon" && f.object.id === "earth")
+      pair.system.setLunarScale(THREE.MathUtils.smoothstep(progress, 0.78, 1));
+    this.renderObject();
+    this.renderer.autoClear = false;
+    this.renderer.render(pair.departure, pair.outgoing);
+    if (f.entry.ready) this.renderer.render(pair.stage, pair.incoming);
+    this.renderer.autoClear = true;
+  }
+
+  releasePassage(cancelled) {
+    const pair = this.flight?.pair;
+    if (!pair) return;
+    if (!cancelled && this.activeObject.id === "moon" && this.flight.object.id === "earth")
+      pair.system.setLunarScale(1);
+    pair.departure.clear();
+    if (cancelled && pair.system) {
+      pair.system.dispose();
+      disposeGroup(pair.system.group);
+    }
+    pair.stage.clear();
+  }
+
   travel(elapsed) {
     const flight = this.flight;
     if (this.reducedMotion) {
@@ -515,6 +669,7 @@ export class SpaceScene {
       this.renderObject();
       return;
     }
+    if (flight.pair) return this.flyBetween(elapsed);
     const p = advanceFlight(flight.progress, elapsed, flight.entry.ready);
     flight.progress = p;
     if (p >= 1) {
@@ -582,6 +737,7 @@ export class SpaceScene {
         aspect: this.camera.aspect,
       };
     this.motion = null;
+    this.callbacks.onApproach?.(false);
     this.lastFrame = performance.now();
     this.flight = {
       object,
@@ -595,6 +751,14 @@ export class SpaceScene {
       fromMap: this.mode === "map",
       prepared: false,
     };
+    if (
+      !this.reducedMotion &&
+      this.mode === "orbit" &&
+      this.activeObject.id !== object.id &&
+      solarRoute.includes(this.activeObject.id) &&
+      solarRoute.includes(object.id)
+    )
+      this.startPassage(this.flight);
     this.mode = "flight";
     this.controls.enabled = false;
     this.controls.autoRotate = false;
@@ -608,19 +772,12 @@ export class SpaceScene {
     this.scene.background = new THREE.Color(0x030710);
     this.activeObject = object;
     this.objectGroup = this.warm(object).model;
+    this.background.material.uniforms.uOpacity.value = solarRoute.includes(object.id) ? 1 : 0.75;
     this.view = "full";
     animateModel(this.objectGroup, this.bodyTime, 0, this.view, true);
     this.scene.add(this.objectGroup);
-    if (moonsOf(object.id).length) {
-      this.system = new MoonSystem(
-        object.id,
-        this.container,
-        this.callbacks.onMoon,
-        this.objectGroup.children[0].material.uniforms.satellites?.value,
-      );
-      this.system.show = true;
-      this.scene.add(this.system.group);
-    }
+    this.system = this.flight?.pair?.system || this.makeSystem(object, this.objectGroup);
+    if (this.system) this.scene.add(this.system.group);
     this.galaxy.visible = false;
     this.controls.target.set(0, 0, 0);
     this.nearest =
@@ -651,6 +808,7 @@ export class SpaceScene {
       return;
     }
     const object = flight.object;
+    this.releasePassage(false);
     if (!this.flight.prepared) this.prepareOrbit(object);
     this.flight = null;
     this.mode = "orbit";
@@ -663,6 +821,7 @@ export class SpaceScene {
   }
 
   showMap() {
+    this.releasePassage(true);
     this.clearMoons();
     this.motion = null;
     this.flight = null;
@@ -672,10 +831,11 @@ export class SpaceScene {
       this.objectGroup = null;
     }
     this.scene.background = this.sky;
+    this.background.material.uniforms.uOpacity.value = 0.75;
     this.activeObject = null;
     if (this.quality === "auto" && this.renderer.getPixelRatio() < 0.9) this.resize();
     this.camera.fov = 30;
-    this.camera.updateProjectionMatrix();
+    this.camera.clearViewOffset();
     this.galaxy.visible = true;
     this.controls.enabled = true;
     this.controls.autoRotate = false;
@@ -754,6 +914,7 @@ export class SpaceScene {
         });
       }
     }
+    if (this.mode === "orbit") this.background.material.uniforms.uTime.value = this.time;
     if (this.objectGroup) {
       const step = this.still ? 0 : elapsed;
       this.bodyTime += step;
@@ -826,6 +987,8 @@ export class SpaceScene {
   dispose() {
     this.renderer.setAnimationLoop(null);
     this.disposed = true;
+    if (this.flight?.pair) this.scene.add(this.objectGroup);
+    this.releasePassage(true);
     this.clearMoons();
     clearTimeout(this.warmTimer);
     this.resizeObserver.disconnect();

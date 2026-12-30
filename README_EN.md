@@ -9,6 +9,14 @@
 
 [![Milky Way chart](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
+## Between planets
+
+Open [Earth](https://vincere-mori.github.io/stellar-cartography/#earth/full) and select Saturn on the scale at the bottom. Earth and the Moon recede as Saturn's rings and moons come into view. Distances are compressed to keep both planets in the frame.
+
+Use **Планеты** to open the planet selected on the map or return to the last planet you visited. Swipe the scale on a phone to see the other destinations.
+
+[![Flight from Earth to Saturn](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#earth/full)
+
 ## Moons
 
 Choose Europa in [Jupiter’s orbit](https://vincere-mori.github.io/stellar-cartography/#jupiter/full), then fly to Io. You can rotate the camera and zoom during the flight. When a moon is behind its planet, select its thumbnail or find it in the catalogue. The [orbital view](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons) shows all four moons. Esc takes you back to Jupiter.
@@ -19,7 +27,7 @@ Follow the [fractures in Europa’s ice](https://vincere-mori.github.io/stellar-
 
 <p align="center">
   <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/europa"><img src="docs/europa.jpg" alt="Europa’s ice shell" width="49%"></a>
-  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/io"><img src="docs/io.jpg" alt="Io against Jupiter" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/io"><img src="docs/io.jpg" alt="Volcanic surface of Io" width="49%"></a>
 </p>
 
 On [Titan](https://vincere-mori.github.io/stellar-cartography/#saturn/titan), switch to [Под дымкой](https://vincere-mori.github.io/stellar-cartography/#saturn/titan/infrared) to see a near-infrared mosaic of the surface from Cassini.
@@ -105,8 +113,6 @@ Use the plus sign beside an object in the catalog to add a stop. The route menu 
 **Shift + click** adds a stop. On a phone, select a marker and tap **В маршрут**. Open **Маршрут** to reorder the stops and choose **В путь** to depart. An empty route also offers a five-stop trip from the Sun to the galactic centre.
 
 Press **Enter** after arrival to move to the next stop. Cancelling a flight keeps the stop in the queue. The browser remembers the route and journal.
-
-[![Flight to Saturn](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#saturn)
 
 | Input | Action |
 | --- | --- |
