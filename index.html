@@ -6,39 +6,41 @@
     <meta name="theme-color" content="#03090e" />
     <meta
       name="description"
-      content="Проложите маршрут по Млечному Пути и рассмотрите звёзды, Сатурн, туманности и Стрелец A* в 3D."
+      content="Проложите маршрут по Млечному Пути и рассмотрите планеты, их спутники, звёзды и туманности в 3D."
     />
     <title>Stellar Cartography</title>
     <link rel="preload" as="image" href="./assets/milky-way.webp" />
     <link rel="preload" as="image" href="./assets/deep.webp" />
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=earth2" />
-    <link rel="stylesheet" href="./style.css?v=earth2" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=moons4" />
+    <link rel="stylesheet" href="./style.css?v=moons4" />
     <script type="importmap">
       {
         "imports": {
-          "./src/icons.js": "./src/icons.js?v=earth2",
-          "./src/stars.js": "./src/stars.js?v=earth2",
-          "./src/earth.js": "./src/earth.js?v=earth2",
-          "./src/motion.js": "./src/motion.js?v=earth2",
-          "./src/worlds.js": "./src/worlds.js?v=earth2",
-          "./src/catalog.js": "./src/catalog.js?v=earth2",
-          "./src/glyphs.js": "./src/glyphs.js?v=earth2",
-          "./src/saturn.js": "./src/saturn.js?v=earth2",
-          "./src/views.js": "./src/views.js?v=earth2",
+          "./src/satellites.js": "./src/satellites.js?v=moons4",
+          "./src/moons.js": "./src/moons.js?v=moons4",
+          "./src/icons.js": "./src/icons.js?v=moons4",
+          "./src/stars.js": "./src/stars.js?v=moons4",
+          "./src/earth.js": "./src/earth.js?v=moons4",
+          "./src/motion.js": "./src/motion.js?v=moons4",
+          "./src/worlds.js": "./src/worlds.js?v=moons4",
+          "./src/catalog.js": "./src/catalog.js?v=moons4",
+          "./src/glyphs.js": "./src/glyphs.js?v=moons4",
+          "./src/saturn.js": "./src/saturn.js?v=moons4",
+          "./src/views.js": "./src/views.js?v=moons4",
           "three": "./vendor/three.module.js",
-          "./src/intro.js": "./src/intro.js?v=earth2",
-          "./src/state.js": "./src/state.js?v=earth2",
-          "./src/scene.js": "./src/scene.js?v=earth2",
-          "./src/models.js": "./src/models.js?v=earth2",
-          "./src/transit.js": "./src/transit.js?v=earth2",
-          "./src/nebula.js": "./src/nebula.js?v=earth2"
+          "./src/intro.js": "./src/intro.js?v=moons4",
+          "./src/state.js": "./src/state.js?v=moons4",
+          "./src/scene.js": "./src/scene.js?v=moons4",
+          "./src/models.js": "./src/models.js?v=moons4",
+          "./src/transit.js": "./src/transit.js?v=moons4",
+          "./src/nebula.js": "./src/nebula.js?v=moons4"
         }
       }
     </script>
-    <link rel="modulepreload" href="./app.js?v=earth2" />
-    <link rel="modulepreload" href="./src/intro.js?v=earth2" />
-    <link rel="modulepreload" href="./src/glyphs.js?v=earth2" />
-    <link rel="modulepreload" href="./src/scene.js?v=earth2" />
+    <link rel="modulepreload" href="./app.js?v=moons4" />
+    <link rel="modulepreload" href="./src/intro.js?v=moons4" />
+    <link rel="modulepreload" href="./src/glyphs.js?v=moons4" />
+    <link rel="modulepreload" href="./src/scene.js?v=moons4" />
     <link rel="modulepreload" href="./vendor/three.module.js" />
     <link rel="modulepreload" href="./vendor/three.core.js" />
   </head>
@@ -50,7 +52,7 @@
     </dialog>
     <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg?v=earth2" alt="" />
+        <img src="./assets/favicon.svg?v=moons4" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
@@ -213,7 +215,8 @@
       <h2 id="help-title">Управление</h2>
       <p>
         Двойной щелчок по знаку открывает объект. Выберите ракурс под названием или поверните модель
-        мышью. Для приближения используйте колесо или два пальца.
+        мышью. Для приближения используйте колесо или два пальца. Нажмите на спутник рядом с
+        планетой или выберите его в разделе «Спутники». Esc вернёт к планете.
       </p>
       <dl>
         <div>
@@ -276,6 +279,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js?v=earth2"></script>
+    <script type="module" src="./app.js?v=moons4"></script>
   </body>
 </html>

@@ -1,3 +1,4 @@
+import { satellites, moonsOf, satelliteLink } from "./src/satellites.js";
 import { glyph } from "./src/glyphs.js";
 import { views, parseView } from "./src/views.js";
 import {
@@ -164,7 +165,27 @@ function renderCatalog() {
       return `<div class="catalog-entry">${row(o.id)}<button class="add-stop" aria-label="${label} - ${o.name}" title="${label}" aria-pressed="${inRoute}" data-stop="${o.id}">${icon(inRoute ? "minus" : "plus")}</button></div>`;
     })
     .join("");
-  $("#empty-search").hidden = visible.length > 0;
+  const query = $("#search").value.trim().toLowerCase();
+  const results =
+    filter === "all" || filter === "solar"
+      ? satellites.filter(
+          (m) =>
+            m.id !== "moon" &&
+            (m.name + " " + m.id + " спутник " + getObject(m.parent).name)
+              .toLowerCase()
+              .includes(query),
+        )
+      : [];
+  $("#object-list").insertAdjacentHTML(
+    "beforeend",
+    results
+      .map(
+        (m) =>
+          `<button class="row" data-satellite="${m.parent}/${m.id}"><img src="${picture(m.id)}" alt=""><span>${m.name}<small>Спутник</small></span><small>${getObject(m.parent).name}</small></button>`,
+      )
+      .join(""),
+  );
+  $("#empty-search").hidden = visible.length + results.length > 0;
   $("#object-list").scrollTop = 0;
 }
 
@@ -173,31 +194,77 @@ function markView(index) {
     button.setAttribute("aria-pressed", String(button.dataset.view === String(index)));
 }
 
-function showViews(object) {
-  const group = $("#views");
-  if (group.dataset.object === object?.id) return;
-  group.dataset.object = object?.id || "";
-  if (!object) return group.replaceChildren();
-  group.innerHTML = ["Общий вид", ...views[object.id].map(([, name]) => name)]
-    .map((name, i) => `<button data-view="${i}">${name}</button>`)
-    .join("");
-  markView(0);
+function activeMoon() {
+  return state.mode === "orbit" ? scene?.system?.focus?.moon : null;
 }
 
-$("#views").onclick = (event) => {
-  const index = event.target.dataset.view;
-  if (index == null) return;
+function seeMoon(id, mode = "full") {
+  if (state.mode !== "orbit") return;
   scene.setAutoRotate(false);
-  $("#rotate").setAttribute("aria-pressed", "false");
+  scene.inspectMoon(id, mode);
+  syncUI();
+  const suffix = mode === "full" ? "" : "/" + mode;
+  history.replaceState(null, "", "#" + state.selected + "/" + id + suffix);
+  const selected = $('#views [aria-pressed="true"]') || $("#views button");
+  selected?.focus({ preventScroll: true });
+}
+
+function showViews(object) {
+  const group = $("#views");
+  const moon = activeMoon();
+  const wide = object && scene.system?.wide;
+  const key = moon ? moon.parent + "/" + moon.id : (object?.id || "") + (wide ? "/moons" : "");
+  if (group.dataset.object === key) return;
+  group.dataset.object = key;
+  if (!object) return group.replaceChildren();
+  const system = moonsOf(object.id);
+  if (moon) {
+    const closeLabel = { europa: "Разломы", io: "Вулканы", titan: "Атмосфера" }[moon.id] || "Ближе";
+    group.innerHTML =
+      '<button data-moon="moons">Орбиты</button>' +
+      '<button data-zoom="full">Общий вид</button><button data-zoom="close">' +
+      closeLabel +
+      "</button>" +
+      (moon.id === "titan" ? '<button data-zoom="infrared">Под дымкой</button>' : "");
+  } else if (wide) {
+    group.innerHTML = system
+      .map((m) => '<button data-moon="' + m.id + '">' + m.name + "</button>")
+      .join("");
+  } else {
+    group.innerHTML =
+      ["Общий вид", ...views[object.id].map(([, name]) => name)]
+        .map((name, i) => '<button data-view="' + i + '">' + name + "</button>")
+        .join("") + (system.length ? '<button data-moon="moons">Спутники</button>' : "");
+    markView(0);
+  }
+}
+
+function planetView(index = 0) {
+  scene.setAutoRotate(false);
   scene.inspect(views[state.selected][index - 1]);
+  syncUI();
   markView(index);
   const view = views[state.selected][index - 1]?.[0] || "full";
   history.replaceState(null, "", "#" + state.selected + "/" + view);
+}
+
+$("#views").onclick = (event) => {
+  const { moon, zoom, view } = event.target.dataset;
+  if (moon) return seeMoon(moon);
+  if (zoom) return seeMoon(activeMoon().id, zoom);
+  if (view != null) planetView(Number(view));
 };
 
 function resetView() {
-  if (state.mode === "orbit") $("#views button").click();
+  if (activeMoon()) seeMoon(activeMoon().id);
+  else if (state.mode === "orbit") planetView();
   else scene?.resetView();
+}
+
+function moonNeighbor(step) {
+  const group = moonsOf(state.selected);
+  const index = group.indexOf(activeMoon());
+  return group[(index + step + group.length) % group.length];
 }
 
 function neighbor(step) {
@@ -208,6 +275,7 @@ function neighbor(step) {
 
 function browse(step) {
   if (!scene || state.mode === "flight") return;
+  if (activeMoon() && moonsOf(state.selected).length > 1) return seeMoon(moonNeighbor(step).id);
   if (state.mode === "map") {
     select(neighbor(step));
     scene.resetView();
@@ -222,17 +290,23 @@ function syncUI() {
   const orbit = state.mode === "orbit";
   const flight = state.mode === "flight";
   const queued = state.route.includes(object.id);
+  const moon = activeMoon();
+  const inner = orbit && (moon || scene.system?.wide);
   document.body.dataset.mode = state.mode;
-  document.title = `${orbit ? object.name : "Млечный Путь"} | Stellar Cartography`;
+  document.title = `${orbit ? moon?.name || object.name : "Млечный Путь"} | Stellar Cartography`;
   showViews(orbit ? object : null);
   $("#rotate").setAttribute("aria-pressed", String(!!scene?.rotating()));
   if (scene) markStill(scene.still);
   $("#detail-sigil").innerHTML = glyph(objects.indexOf(object));
   $("#return-map").hidden = !flight;
   $("#map-nav").setAttribute("aria-current", state.mode === "map" ? "page" : "false");
-  $("#detail-name").textContent = object.name;
+  $("#detail-name").textContent = moon?.name || object.name;
+  if (moon)
+    for (const el of document.querySelectorAll("#views [data-zoom]"))
+      el.setAttribute("aria-pressed", String(el.dataset.zoom === scene.system.mode));
   for (const step of [-1, 1]) {
-    const target = getObject(neighbor(step));
+    const target =
+      moon && moonsOf(object.id).length > 1 ? moonNeighbor(step) : getObject(neighbor(step));
     const button = $(step < 0 ? "#previous-object" : "#next-object");
     button.setAttribute(
       "aria-label",
@@ -256,6 +330,20 @@ function syncUI() {
       : state.route.length
         ? "Дальше"
         : "К карте";
+  $("#launch").toggleAttribute("data-parent", !!inner);
+  if (inner) {
+    $("#launch-label").textContent = {
+      earth: "К Земле",
+      mars: "К Марсу",
+      jupiter: "К Юпитеру",
+      saturn: "К Сатурну",
+      uranus: "К Урану",
+      neptune: "К Нептуну",
+    }[object.id];
+    $("#queue-label").textContent = "К карте";
+    $("#queue [data-icon]").innerHTML = icon("back");
+    $("#queue").removeAttribute("aria-pressed");
+  }
   $("#launch").disabled = !scene;
   $("#flight").hidden = !flight;
   for (const name of ["#route-nav", "#catalog-nav", "#journal-nav", "#queue", "#cinema"])
@@ -295,6 +383,7 @@ function goMap() {
 function launch(followRoute = false, destination = null) {
   if (!scene) return;
   if (state.mode === "flight") return scene.finishFlight();
+  if (!destination && !followRoute && (activeMoon() || scene.system?.wide)) return planetView();
   if (destination) selectObject(state, destination);
   else if (state.mode === "orbit" && !state.route.length) return goMap();
   else if ((followRoute || state.mode === "orbit") && state.route.length)
@@ -342,7 +431,10 @@ function renderRoute() {
   $("#depart").hidden = $("#clear-route").hidden = !count;
 }
 
-$("#queue").onclick = () => changeRoute(state.selected);
+$("#queue").onclick = () =>
+  activeMoon() || (state.mode === "orbit" && scene.system?.wide)
+    ? goMap()
+    : changeRoute(state.selected);
 $("#route-nav").onclick = () => {
   renderRoute();
   $("#itinerary").showModal();
@@ -376,6 +468,7 @@ async function init() {
     const { SpaceScene } = await import("./src/scene.js");
     scene = await SpaceScene.create($("#scene"), {
       onLabels: renderLabels,
+      onMoon: seeMoon,
       onStill: markStill,
       onRotation: (value) => $("#rotate").setAttribute("aria-pressed", String(value)),
       onFPS: (fps) => ($("#fps").textContent = fps + " FPS"),
@@ -396,7 +489,8 @@ async function init() {
     syncUI();
     if (state.mode === "orbit") {
       await scene.warm(getObject(state.selected)).done;
-      if (scene.motion) scene.advance(1);
+      await scene.system?.focus?.hd;
+      if (scene.motion) scene.advance();
     }
     scene.frame(performance.now());
     document.body.classList.add("booted");
@@ -439,6 +533,12 @@ $("#filters").onclick = (event) => {
   renderCatalog();
 };
 $("#object-list").onclick = $("#journal-list").onclick = (event) => {
+  const entry = event.target.closest("[data-satellite]");
+  if (entry) {
+    entry.closest("dialog").close();
+    openViewLink("#" + entry.dataset.satellite);
+    return;
+  }
   const stop = event.target.closest("[data-stop]");
   if (stop) {
     const pos = $("#object-list").scrollTop;
@@ -488,7 +588,25 @@ $("#replay").onclick = () => {
 };
 $("#retry").addEventListener("click", () => location.reload());
 $("#help-button").addEventListener("click", () => $("#help-dialog").showModal());
+function showMoonInfo(moon) {
+  const parent = getObject(moon.parent);
+  const km = moon.km.toLocaleString("ru-RU");
+  $("#object-dialog-content").innerHTML = `
+    <div class="plate"><img alt="" src="${picture(moon.id)}"></div>
+    <h2 id="object-dialog-title">${moon.name}</h2>
+    <span class="object-type">Спутник / ${parent.name}</span>
+    <dl class="facts">
+      <div class="fact"><dt>Радиус орбиты</dt><dd>${km} км</dd></div>
+      <div class="fact"><dt>Оборот вокруг планеты</dt><dd>${moon.period}</dd></div>
+    </dl>
+    <div class="field-note"><span class="eyebrow">На что посмотреть</span><p>${moon.note}</p></div>
+    <a class="source-link" href="${moon.source}" target="_blank" rel="noopener noreferrer">О спутнике на NASA ${icon("external")}</a>
+    <p class="science-note">Орбиты уменьшены, спутники увеличены. Время ускорено.</p>`;
+  $("#object-dialog").showModal();
+  $("#object-dialog").scrollTop = 0;
+}
 $("#object-info").addEventListener("click", () => {
+  if (activeMoon()) return showMoonInfo(activeMoon());
   const object = getObject(state.selected);
   $("#object-dialog-content").innerHTML =
     `<div class="plate"><img alt="" src="${picture(object.id)}"><div class="insignia"><i></i>${glyph(objects.indexOf(object))}<i></i></div></div><h2 id="object-dialog-title">${object.name}</h2><span class="object-type">${object.type}</span><p class="description">${object.description}</p><dl class="facts">${[[object.distanceLabel, object.distance], ...object.facts].map(([label, value]) => `<div class="fact"><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl><div class="field-note"><span class="eyebrow">На что посмотреть</span><p>${object.highlight}</p></div><a class="source-link" href="${object.source}" target="_blank" rel="noopener noreferrer">Об объекте на NASA ${icon("external")}</a><p class="science-note">Масштаб модели условный.</p>`;
@@ -552,7 +670,12 @@ document.addEventListener("keydown", (event) => {
   )
     return;
   const key = event.key.toLowerCase();
-  if (key === "escape") cinematic ? toggleCinema() : goMap();
+  if (key === "escape")
+    cinematic
+      ? toggleCinema()
+      : activeMoon() || (state.mode === "orbit" && scene.system?.wide)
+        ? planetView()
+        : goMap();
   else if ((key === "h" || key === "р") && state.mode !== "flight") toggleCinema();
   else if (key === "arrowright" || key === "arrowleft") browse(key === "arrowleft" ? -1 : 1);
   else if (key === "/") openCatalog();
@@ -565,8 +688,9 @@ document.addEventListener("keydown", (event) => {
   else return;
   event.preventDefault();
 });
-function openViewLink() {
-  const view = parseView(location.hash);
+function openViewLink(hash = location.hash) {
+  const moon = satelliteLink(hash);
+  const view = moon ? { id: moon.parent } : parseView(hash);
   if (!scene || !view || state.mode === "flight") return false;
   if (state.mode !== "orbit" || state.arrived !== view.id) {
     selectObject(state, view.id);
@@ -574,7 +698,8 @@ function openViewLink() {
     scene.startFlight(getObject(view.id));
     scene.finishFlight(true);
   }
-  $("#views").children[view.index].click();
+  if (moon) seeMoon(moon.id, moon.mode);
+  else planetView(view.index);
   return true;
 }
 

@@ -35,6 +35,9 @@ const fragmentShader = `
     uniform float uRadar;
   #endif
   uniform vec3 haze;
+  #ifdef JUPITER
+    uniform vec4 satellites[4];
+  #endif
   uniform bool loaded;
   #ifdef MOON
     uniform sampler2D slope;
@@ -143,6 +146,15 @@ const fragmentShader = `
       float edge=pow(1.-ndv,3.4)*smoothstep(-.34,.48,light);
       color=mix(color,haze,edge*.26)+haze*edge*.15;
     #endif
+    #ifdef JUPITER
+      for(int i=0;i<4;i++){
+        vec3 toMoon=satellites[i].xyz-vPoint;
+        float height=dot(toMoon,sun);
+        float miss=length(toMoon-height*sun);
+        float r=satellites[i].w;
+        if(height>0. && r>0.)color*=.23+.77*smoothstep(.67*r,1.09*r,miss);
+      }
+    #endif
     gl_FragColor=vec4(color,1.);
   }`;
 
@@ -167,6 +179,8 @@ export function makeWorld(name) {
     loaded: { value: false },
     haze: { value: new THREE.Vector3(...colors[name]) },
   };
+  if (name === "jupiter")
+    uniforms.satellites = { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) };
   if (name === "venus") {
     uniforms.radar = { value: null };
     uniforms.uRadar = { value: 0 };

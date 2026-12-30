@@ -1,3 +1,5 @@
+import { MoonSystem } from "./moons.js";
+import { moonsOf } from "./satellites.js";
 import { animateModel } from "./motion.js";
 import * as THREE from "three";
 import { transitLayer, journey, advanceFlight } from "./transit.js";
@@ -75,6 +77,7 @@ export class SpaceScene {
     this.controls.autoRotateSpeed = 0.3;
     this.controls.addEventListener("start", () => {
       this.dragging = true;
+      if (this.motion?.offset) this.advance();
       this.motion = null;
       this.holdUntil = performance.now() + 3500;
     });
@@ -148,6 +151,7 @@ export class SpaceScene {
         this.mapSpin = false;
         this.autoRotate = false;
         this.setAutoRotate(false);
+        if (this.motion?.offset) this.advance();
         this.motion = null;
         this.callbacks.onRotation(false);
       }
@@ -209,7 +213,8 @@ export class SpaceScene {
         child.material.uniforms.uSteps.value =
           this.quality === "high" ? 128 : this.quality === "low" ? 56 : 96;
     });
-    this.controls.maxDistance = this.mode === "map" ? Math.max(160, this.mapDistance() * 1.8) : 65;
+    this.controls.maxDistance =
+      this.mode === "map" ? Math.max(160, this.mapDistance() * 1.8) : this.system ? 120 : 65;
     if (previousAspect && this.mode !== "flight") {
       if (this.mode === "map" && previousAspect < 0.95 !== this.camera.aspect < 0.95)
         return this.resetView();
@@ -238,6 +243,7 @@ export class SpaceScene {
     this.controls.autoRotate = value && this.mode === "orbit";
   }
   zoom(multiplier) {
+    if (this.motion?.offset) this.advance();
     this.motion = null;
     if (this.mode === "flight") return;
     this.holdUntil = performance.now() + 3000;
@@ -250,8 +256,93 @@ export class SpaceScene {
     this.camera.position.copy(this.controls.target).add(offset.setLength(distance));
     this.controls.update();
   }
+
+  clearMoons() {
+    if (!this.system) return;
+    this.system.dispose();
+    this.scene.remove(this.system.group);
+    disposeGroup(this.system.group);
+    this.system = null;
+    this.camera.near = 0.1;
+    this.camera.updateProjectionMatrix();
+  }
+
+  inspectMoon(id, mode = "full") {
+    const system = this.system;
+    if (!system || this.mode !== "orbit") return;
+    const item = system.bodies.find((entry) => entry.moon.id === id);
+    const wide = id === "moons";
+    const center = new THREE.Vector3();
+    const aspect = Math.min(1, this.camera.aspect);
+    const offset = new THREE.Vector3(0, 0.3, 1);
+    this.view = "full";
+    system.focus = item;
+    system.mode = mode;
+    system.track = mode === "close" && (id === "io" || id === "europa");
+    system.wide = wide;
+    system.show = true;
+    this.controls.maxDistance = 120;
+    this.camera.near = 0.008;
+    this.camera.updateProjectionMatrix();
+    if (item) {
+      const { moon, body } = item;
+      center.copy(body.position);
+      const close = mode === "close";
+      offset.set(0, 0.16, 1);
+      if (system.track) {
+        if (id === "io") offset.set(0.14, -0.24, 1);
+        else offset.set(0.21, 0.28, 1);
+        offset.applyQuaternion(body.quaternion);
+      }
+      offset.setLength(moon.size * (close ? 2.17 : 4.3 / aspect));
+      this.controls.minDistance = moon.size * (moon.parent === "mars" ? 1.36 : 1.17);
+      system.load(item, "map");
+    } else {
+      this.controls.minDistance = this.nearest;
+      if (wide) {
+        const max = system.bodies.at(-1).moon.axis;
+        offset.set(0, 0.62, 1).applyQuaternion(system.plane);
+        offset.setLength(max * Math.max(2.8, 2.94 / aspect));
+      } else offset.multiplyScalar(this.orbitDistance(this.activeObject));
+    }
+    this.motion = {
+      from: this.camera.position.clone(),
+      to: center.clone().add(offset),
+      origin: this.controls.target.clone(),
+      focus: center,
+      t: 0,
+      offset,
+      minDistance: this.controls.minDistance,
+    };
+    this.controls.minDistance = 0.04;
+    if (this.reducedMotion || this.paused) this.advance();
+  }
+
+  followMoon(step, elapsed) {
+    const system = this.system;
+    system.update(step, this.still || this.paused ? 0 : elapsed);
+    if (!system.focus || this.flight) return;
+    const point = system.focus.body.position;
+    const offset = this.motion?.offset || this.camera.position.sub(this.controls.target);
+    if (system.track)
+      offset.applyAxisAngle(system.axis, (step * 2 * Math.PI) / system.focus.moon.seconds);
+    if (this.motion) {
+      this.motion.focus.copy(point);
+      this.motion.to.copy(point).add(this.motion.offset);
+    } else {
+      this.camera.position.add(point);
+      this.controls.target.copy(point);
+    }
+  }
+
   inspect(view) {
     if (this.mode !== "orbit") return;
+    if (this.system) {
+      if (!view && (this.system.focus || this.system.wide)) return this.inspectMoon("full");
+      this.system.focus = null;
+      this.system.wide = false;
+      this.system.show = !view;
+    }
     if (!view) return this.resetView();
     this.view = view[0];
     const [, , position, target = [0, 0, 0]] = view;
@@ -270,12 +361,12 @@ export class SpaceScene {
       focus,
       t: 0,
     };
-    if (this.reducedMotion) this.advance(1);
+    if (this.reducedMotion) this.advance();
   }
 
-  advance(dt) {
+  advance(dt = Infinity) {
     const m = this.motion;
-    m.t = Math.min(1, m.t + dt * 1.32);
+    m.t = Math.min(1, m.t + dt * (m.offset ? 0.78 : 1.32));
     const k = m.t * m.t * (3 - 2 * m.t);
     const radius = THREE.MathUtils.lerp(m.from.length(), m.to.length(), k);
     const a = m.from.clone().normalize();
@@ -283,7 +374,10 @@ export class SpaceScene {
     const rotation = new THREE.Quaternion().slerp(arc, k);
     this.camera.position.copy(a).applyQuaternion(rotation).multiplyScalar(radius);
     this.controls.target.lerpVectors(m.origin, m.focus, k);
-    if (m.t === 1) this.motion = null;
+    if (m.t === 1) {
+      if (m.minDistance) this.controls.minDistance = m.minDistance;
+      this.motion = null;
+    }
   }
 
   resetView() {
@@ -479,6 +573,7 @@ export class SpaceScene {
   }
 
   prepareOrbit(object) {
+    this.clearMoons();
     if (this.objectGroup) {
       this.scene.remove(this.objectGroup);
     }
@@ -488,6 +583,16 @@ export class SpaceScene {
     this.view = "full";
     animateModel(this.objectGroup, this.bodyTime, 0, this.view, true);
     this.scene.add(this.objectGroup);
+    if (moonsOf(object.id).length) {
+      this.system = new MoonSystem(
+        object.id,
+        this.container,
+        this.callbacks.onMoon,
+        this.objectGroup.children[0].material.uniforms.satellites?.value,
+      );
+      this.system.show = true;
+      this.scene.add(this.system.group);
+    }
     this.galaxy.visible = false;
     this.controls.target.set(0, 0, 0);
     this.nearest =
@@ -530,6 +635,7 @@ export class SpaceScene {
   }
 
   showMap() {
+    this.clearMoons();
     this.motion = null;
     this.flight = null;
     this.mode = "map";
@@ -623,6 +729,7 @@ export class SpaceScene {
     if (this.objectGroup) {
       const step = this.still ? 0 : elapsed;
       this.bodyTime += step;
+      if (this.system) this.followMoon(step, elapsed);
       animateModel(this.objectGroup, this.bodyTime, step, this.view, this.still || this.paused);
     }
     if (this.flight) return this.travel(frameSeconds);
@@ -645,6 +752,13 @@ export class SpaceScene {
       }
     }
     this.camera.updateMatrixWorld();
+    if (this.system && this.mode === "orbit")
+      this.system.project(
+        this.camera,
+        this.width,
+        this.height,
+        this.activeObject.id === "saturn" ? 2 : 2.45,
+      );
     if (this.mode === "map") {
       const moving =
         this.mapSpin &&
@@ -683,6 +797,7 @@ export class SpaceScene {
   dispose() {
     this.renderer.setAnimationLoop(null);
     this.disposed = true;
+    this.clearMoons();
     clearTimeout(this.warmTimer);
     this.resizeObserver.disconnect();
     this.controls.dispose();

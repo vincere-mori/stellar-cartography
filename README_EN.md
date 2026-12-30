@@ -9,6 +9,26 @@
 
 [![Milky Way chart](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
+## Moons
+
+Click Europa in [Jupiter’s orbit](https://vincere-mori.github.io/stellar-cartography/#jupiter/full) to follow it. If a moon is behind its planet, open [Спутники](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons) and select its name. Scroll or pinch to zoom. Esc returns to the planet.
+
+[![The four Galilean moons](docs/orbits.jpg)](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons)
+
+Follow the [fractures in Europa’s ice](https://vincere-mori.github.io/stellar-cartography/#jupiter/europa/close), then look for the red ring around Pele on [Io](https://vincere-mori.github.io/stellar-cartography/#jupiter/io/close). These two views keep the same patch of ground in the frame as the moon moves.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/europa"><img src="docs/europa.jpg" alt="Europa’s ice shell" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/io"><img src="docs/io.jpg" alt="Io against Jupiter" width="49%"></a>
+</p>
+
+On [Titan](https://vincere-mori.github.io/stellar-cartography/#saturn/titan), switch to [Под дымкой](https://vincere-mori.github.io/stellar-cartography/#saturn/titan/infrared) to see a near-infrared mosaic of the surface from Cassini.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#saturn/titan"><img src="docs/titan.jpg" alt="Haze on Titan" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#saturn/titan/infrared"><img src="docs/titan-surface.jpg" alt="Cassini’s view below the haze" width="49%"></a>
+</p>
+
 ## Where to look
 
 On the [day side of Earth](https://vincere-mori.github.io/stellar-cartography/#earth/day), clouds cast shadows on the ocean. Switch to [night](https://vincere-mori.github.io/stellar-cartography/#earth/night) and follow the lights along the Nile to its delta. Look along the [horizon](https://vincere-mori.github.io/stellar-cartography/#earth/dawn) for the thin blue rim of the atmosphere.
@@ -99,7 +119,7 @@ Press **Enter** after arrival to move to the next stop. Cancelling a flight keep
 | A | Pause or resume the animation |
 | P | Save a PNG from orbit |
 
-All 16 objects are animated on an accelerated timescale. Press A to freeze the scene while keeping control of the camera.
+Six planets have 12 orbiting moons, including Earth’s Moon. Orbits are compressed, moons enlarged and motion accelerated. The info panels use [orbital distances and periods](https://ssd.jpl.nasa.gov/sats/elem/sep.html). Press A to pause motion while keeping control of the camera.
 
 Earth uses the August 2004 [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) composite and a [cloud map](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) from NASA / GSFC (Reto Stöckli). City lights come from the 2016 [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) composite (NASA Earth Observatory, Joshua Stevens, Suomi NPP / VIIRS). Cloud motion is simulated.
 
@@ -141,6 +161,24 @@ For [Earth](src/earth.js), Mercury and Venus, save these files in the same folde
 
 ```bash
 python scripts/planets.py path/to/maps
+```
+
+For the [moons](src/moons.js), download the USGS mosaics into the same folder using their original filenames. Europa and Titan use illustrative colours. Missing polar coverage is filled from adjacent rows. The terrain of Deimos and Titania and the plumes on Io and Enceladus are simulated.
+
+| Moon | USGS mosaic |
+| --- | --- |
+| [Europa](https://astrogeology.usgs.gov/search/map/europa_voyager_galileo_ssi_global_mosaic_500m) | [Europa_Voyager_GalileoSSI_global_mosaic_500m.tif](https://planetarymaps.usgs.gov/mosaic/Europa_Voyager_GalileoSSI_global_mosaic_500m.tif) |
+| [Io](https://astrogeology.usgs.gov/search/map/io_galileo_ssi_global_color_merge_mosaic_1km) | [Io_Galileo_SSI_Global_Mosaic_ClrMerge_1km.tif](https://planetarymaps.usgs.gov/mosaic/Io_Galileo_SSI_Global_Mosaic_ClrMerge_1km.tif) |
+| [Titan](https://astrogeology.usgs.gov/search/map/titan_cassini_iss_global_mosaic_4005m) | [Titan_ISS_P19658_Mosaic_Global_4km.tif](https://planetarymaps.usgs.gov/mosaic/Titan_ISS_P19658_Mosaic_Global_4km.tif) |
+| [Ganymede](https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_global_mosaic_1km) | [Ganymede_Voyager_GalileoSSI_global_mosaic_1km.tif](https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_global_mosaic_1km.tif) |
+| [Callisto](https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km) | [Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif](https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif) |
+| [Phobos](https://astrogeology.usgs.gov/search/map/phobos_mars_express_src_global_mosaic_12m) | [Phobos_ME_SRC_Mosaic_Global_16ppd.tif](https://planetarymaps.usgs.gov/mosaic/Phobos_ME_SRC_Mosaic_Global_16ppd.tif) |
+| [Triton](https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m) | [Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif](https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif) |
+| [Rhea](https://astrogeology.usgs.gov/search/map/rhea_cassini_voyager_global_mosaic_417m) | [Rhea_Cassini_Voyager_mosaic_global_417m.tif](https://planetarymaps.usgs.gov/mosaic/Rhea_Cassini_Voyager_mosaic_global_417m.tif) |
+| [Enceladus](https://astrogeology.usgs.gov/search/map/enceladus_cassini_iss_global_mosaic_hpf_110m) | [Enceladus_Cassini_ISS_Global_Mosaic_100m_HPF.tif](https://planetarymaps.usgs.gov/mosaic/Enceladus/Cassini/Enceladus_Cassini_ISS_Global_Mosaic_100m_HPF.tif) |
+
+```bash
+python scripts/moons.py path/to/maps
 ```
 
 Tests use Node.js 22 or newer.

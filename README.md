@@ -9,6 +9,26 @@
 
 [![Карта Млечного Пути](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
+## Спутники
+
+На [орбите Юпитера](https://vincere-mori.github.io/stellar-cartography/#jupiter/full) нажмите на Европу. Камера полетит за ней. Если спутник скрылся за планетой, откройте [«Спутники»](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons) и выберите его по имени. Колесо или два пальца меняют масштаб, Esc возвращает к планете.
+
+[![Ио, Европа, Ганимед и Каллисто](docs/orbits.jpg)](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons)
+
+В ракурсе [«Разломы»](https://vincere-mori.github.io/stellar-cartography/#jupiter/europa/close) можно проследить, как полосы пересекают лёд Европы. На [Ио](https://vincere-mori.github.io/stellar-cartography/#jupiter/io/close) найдите красное кольцо вокруг Пеле. Камера удерживает в кадре один участок поверхности, пока спутник движется по орбите.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/europa"><img src="docs/europa.jpg" alt="Ледяная кора Европы" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/io"><img src="docs/io.jpg" alt="Ио на фоне Юпитера" width="49%"></a>
+</p>
+
+На [Титане](https://vincere-mori.github.io/stellar-cartography/#saturn/titan) выберите [«Под дымкой»](https://vincere-mori.github.io/stellar-cartography/#saturn/titan/infrared). Сквозь облака проступит поверхность, которую Cassini снял в ближнем инфракрасном диапазоне.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#saturn/titan"><img src="docs/titan.jpg" alt="Дымка Титана" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#saturn/titan/infrared"><img src="docs/titan-surface.jpg" alt="Поверхность Титана" width="49%"></a>
+</p>
+
 ## Куда заглянуть
 
 На [дневной стороне Земли](https://vincere-mori.github.io/stellar-cartography/#earth/day) облака отбрасывают тени на океан. Переключитесь на [ночную](https://vincere-mori.github.io/stellar-cartography/#earth/night) и проследите по огням городов, как Нил разветвляется у Средиземного моря. В ракурсе [«Горизонт»](https://vincere-mori.github.io/stellar-cartography/#earth/dawn) видна тонкая голубая полоса атмосферы.
@@ -99,7 +119,7 @@
 | A | Остановить или продолжить анимацию |
 | P | Сохранить снимок с орбиты в PNG |
 
-Все 16 объектов движутся в ускоренном времени. Клавиша A останавливает анимацию, камеру по-прежнему можно вращать.
+У шести планет можно увидеть 12 спутников, включая Луну. Для наглядности орбиты сжаты, размеры спутников увеличены, время ускорено. В карточках указаны [расстояния и периоды обращения](https://ssd.jpl.nasa.gov/sats/elem/sep.html). Клавиша A останавливает движение, камеру по-прежнему можно вращать.
 
 Для Земли использованы [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) за август 2004 года и [карта облаков](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) NASA / GSFC (Reto Stöckli). Огни городов взяты из [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) за 2016 год (NASA Earth Observatory, Joshua Stevens, Suomi NPP / VIIRS). Движение облаков смоделировано.
 
@@ -141,6 +161,24 @@ python scripts/clouds.py
 
 ```bash
 python scripts/planets.py path/to/maps
+```
+
+Для [спутников](src/moons.js) скачайте мозаики USGS в ту же папку. Сохраните исходные имена файлов. На картах Европы и Титана цвет условный. В полярных областях пробелы в съёмке заполнены по соседним участкам. Рельеф Деймоса и Титании, выбросы на Ио и Энцеладе смоделированы.
+
+| Спутник | Мозаика USGS |
+| --- | --- |
+| [Европа](https://astrogeology.usgs.gov/search/map/europa_voyager_galileo_ssi_global_mosaic_500m) | [Europa_Voyager_GalileoSSI_global_mosaic_500m.tif](https://planetarymaps.usgs.gov/mosaic/Europa_Voyager_GalileoSSI_global_mosaic_500m.tif) |
+| [Ио](https://astrogeology.usgs.gov/search/map/io_galileo_ssi_global_color_merge_mosaic_1km) | [Io_Galileo_SSI_Global_Mosaic_ClrMerge_1km.tif](https://planetarymaps.usgs.gov/mosaic/Io_Galileo_SSI_Global_Mosaic_ClrMerge_1km.tif) |
+| [Титан](https://astrogeology.usgs.gov/search/map/titan_cassini_iss_global_mosaic_4005m) | [Titan_ISS_P19658_Mosaic_Global_4km.tif](https://planetarymaps.usgs.gov/mosaic/Titan_ISS_P19658_Mosaic_Global_4km.tif) |
+| [Ганимед](https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_global_mosaic_1km) | [Ganymede_Voyager_GalileoSSI_global_mosaic_1km.tif](https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_global_mosaic_1km.tif) |
+| [Каллисто](https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km) | [Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif](https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif) |
+| [Фобос](https://astrogeology.usgs.gov/search/map/phobos_mars_express_src_global_mosaic_12m) | [Phobos_ME_SRC_Mosaic_Global_16ppd.tif](https://planetarymaps.usgs.gov/mosaic/Phobos_ME_SRC_Mosaic_Global_16ppd.tif) |
+| [Тритон](https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m) | [Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif](https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif) |
+| [Рея](https://astrogeology.usgs.gov/search/map/rhea_cassini_voyager_global_mosaic_417m) | [Rhea_Cassini_Voyager_mosaic_global_417m.tif](https://planetarymaps.usgs.gov/mosaic/Rhea_Cassini_Voyager_mosaic_global_417m.tif) |
+| [Энцелад](https://astrogeology.usgs.gov/search/map/enceladus_cassini_iss_global_mosaic_hpf_110m) | [Enceladus_Cassini_ISS_Global_Mosaic_100m_HPF.tif](https://planetarymaps.usgs.gov/mosaic/Enceladus/Cassini/Enceladus_Cassini_ISS_Global_Mosaic_100m_HPF.tif) |
+
+```bash
+python scripts/moons.py path/to/maps
 ```
 
 Для тестов нужен Node.js 22 или новее.

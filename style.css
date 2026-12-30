@@ -1569,3 +1569,60 @@ dialog [data-close-dialog] svg {
 body:not(.booted) :is(header, footer, main) {
   visibility: hidden;
 }
+
+.moon-label {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: #d5e6e6;
+}
+.moon-label span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-shadow:
+    0 1px 4px #000,
+    0 0 10px #000;
+  font: 500 16px/1.25 var(--serif);
+  letter-spacing: 0.045em;
+}
+.moon-label:hover span,
+.moon-label:focus-visible span,
+#views [data-moon="moons"] {
+  color: var(--gold);
+}
+.cinematic .moon-label,
+body:not([data-mode="orbit"]) .moon-label {
+  display: none;
+}
+@media (max-width: 540px) {
+  .moon-label span {
+    font-size: 14px;
+  }
+  #views:has([data-moon]) {
+    gap: 1px;
+  }
+  #views:has([data-moon]) button {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 540px) {
+  #launch[data-parent] {
+    font-size: 16px;
+    letter-spacing: 0;
+    width: 122px;
+  }
+}
+@media (max-width: 370px) {
+  #launch[data-parent] {
+    font-size: 14px;
+    width: 106px;
+  }
+}
