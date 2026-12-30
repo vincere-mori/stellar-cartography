@@ -1,3 +1,4 @@
+import { makeStar } from "./stars.js";
 import { shapes } from "./glyphs.js";
 import * as THREE from "three";
 import { makeSaturn } from "./saturn.js";
@@ -111,8 +112,8 @@ function dial() {
   return engraving;
 }
 
-export function makeGalaxy() {
-  const texture = new THREE.TextureLoader().load(
+export async function makeGalaxy() {
+  const texture = await new THREE.TextureLoader().loadAsync(
     new URL("../assets/milky-way.webp", import.meta.url).href,
   );
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -143,7 +144,10 @@ export function makeGalaxy() {
   const warm = new THREE.Color("#efd2a5"),
     cold = new THREE.Color("#59a7a5"),
     white = new THREE.Color("#ccd4df");
+  const color = new THREE.Color(),
+    dust = [new THREE.Color("#b2889e"), new THREE.Color("#628c96")];
   for (let i = 0; i < 39000; i++) {
+    if (i && i % 6000 === 0) await new Promise(requestAnimationFrame);
     const bulge = i < 5200;
     const r = bulge ? Math.pow(random(), 1.4) * 9 : 3 + Math.pow(random(), 0.75) * 37;
     const arm = i % 4;
@@ -160,18 +164,18 @@ export function makeGalaxy() {
       z = Math.sin(angle) * r;
     const y = (random() + random() - 1) * (bulge ? 0.25 + r * 0.24 : 0.45 + r * 0.013);
     positions.push(x, y, z);
-    const color = bulge
-      ? warm.clone().lerp(white, random() * 0.5)
-      : cold
-          .clone()
-          .lerp(white, random() * 0.75)
-          .lerp(warm, Math.max(0, 1 - r / 18) * 0.4);
+    if (bulge) color.copy(warm).lerp(white, random() * 0.5);
+    else
+      color
+        .copy(cold)
+        .lerp(white, random() * 0.75)
+        .lerp(warm, Math.max(0, 1 - r / 18) * 0.4);
     color.multiplyScalar(bulge ? 0.42 + random() * 0.42 : 0.36 + random() * 0.7);
     colors.push(color.r, color.g, color.b);
     sizes.push((bulge ? 0.055 : 0.08) + Math.pow(random(), 7) * 0.22);
     if (!bulge && !diffuse && random() < 1 / 6) {
       dustPositions.push(x, y - 0.1, z);
-      const c = new THREE.Color(i % 13 === 0 ? "#b2889e" : "#628c96");
+      const c = dust[i % 13 === 0 ? 0 : 1];
       dustColors.push(c.r, c.g, c.b);
       dustSizes.push(0.9 + random() * 2.1);
     }
@@ -252,80 +256,6 @@ const noiseGLSL = `
       mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
   float fbm(vec3 p){float n=0.,a=.5;for(int i=0;i<5;i++){n+=noise(p)*a;p=p*2.03+3.1;a*=.5;}return n;}
 `;
-
-function makeStar(red = false) {
-  const group = new THREE.Group();
-  const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uRed: { value: red ? 1 : 0 } },
-    vertexShader: `varying vec3 vPosition;varying vec3 vNormal;varying vec3 vView;
-      void main(){vPosition=position;vNormal=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vView=-mv.xyz;gl_Position=projectionMatrix*mv;}`,
-    fragmentShader: `${noiseGLSL}
-      uniform float uTime;uniform float uRed;varying vec3 vPosition;varying vec3 vNormal;varying vec3 vView;
-      void main(){vec3 p=normalize(vPosition);float t=uTime*.022;
-        float turbulence=fbm(p*13.+t*.3);
-        vec3 q=p*173.+fbm(p*48.)*2.+vec3(t,-t,t);
-        float grain=noise(q);
-        float granules=smoothstep(.16,.72,grain)*.58+.32*noise(q*2.8)+.17*noise(q*6.2);
-        float islands=fbm(p*8.5+2.);
-        float spots=.36*smoothstep(.64,.76,islands)+.72*smoothstep(.743,.79,islands+.065*grain);
-        float bright=clamp(.71*granules+.49*turbulence-spots*1.2,0.,1.);
-        vec3 cool=mix(vec3(.74,.19,.025),vec3(.48,.065,.018),uRed);
-        vec3 hot=mix(vec3(1.35,1.05,.55),vec3(1.15,.47,.18),uRed);
-        vec3 col=mix(cool,hot,bright);float limb=pow(max(dot(normalize(vNormal),normalize(vView)),0.),.32);
-        gl_FragColor=vec4(col*(.48+.6*limb),1.);}`,
-  });
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(2.45, 96, 64), material);
-  sphere.userData.spin = 0.014;
-  group.add(sphere);
-  const corona = glow(red ? "#da5434" : "#efac52", 12, 0.65);
-  group.add(corona);
-  group.add(
-    new THREE.Mesh(
-      new THREE.SphereGeometry(2.56, 64, 48),
-      new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uRed: { value: red ? 1 : 0 } },
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        vertexShader: `varying vec3 vNormal,vView,vPosition;void main(){vNormal=normalize(normalMatrix*normal);vPosition=position;vec4 mv=modelViewMatrix*vec4(position,1.);vView=-mv.xyz;gl_Position=projectionMatrix*mv;}`,
-        fragmentShader: `${noiseGLSL} varying vec3 vNormal,vView,vPosition;uniform float uTime,uRed;void main(){float rim=pow(1.-max(dot(normalize(vNormal),normalize(vView)),0.),3.);float plasma=fbm(vPosition*17.+uTime*.06);gl_FragColor=vec4(mix(vec3(1.,.48,.08),vec3(1.,.15,.03),uRed),rim*(.2+plasma*.7));}`,
-      }),
-    ),
-  );
-  const random = randomGenerator(55);
-  for (let i = 0; i < 18; i++) {
-    const a = random() * Math.PI * 2;
-    const curve = new THREE.CatmullRomCurve3(
-      Array.from({ length: 33 }, (_, j) => {
-        const t = j / 32,
-          angle = a + t * (0.16 + (i % 4) * 0.08);
-        const r = 2.43 + Math.sin(t * Math.PI) * (0.2 + (i % 5) * 0.13);
-        return new THREE.Vector3(Math.cos(angle) * r, Math.sin(angle) * r, -0.3 + t * 0.6);
-      }),
-    );
-    group.add(
-      new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 48, 0.009, 6, false),
-        new THREE.ShaderMaterial({
-          uniforms: {
-            uTime: { value: 0 },
-            uOffset: { value: i },
-            uRed: { value: red ? 1 : 0 },
-          },
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-          fragmentShader: `varying vec2 vUv;uniform float uTime,uOffset,uRed;void main(){float flow=.5+.5*sin(vUv.x*30.-uTime*1.8+uOffset);float edge=pow(sin(vUv.y*3.14159),2.);gl_FragColor=vec4(mix(vec3(1.,.55,.13),vec3(1.,.2,.05),uRed),(.35+flow*.65)*edge);}`,
-        }),
-      ),
-    );
-    const loop = group.children[group.children.length - 1];
-    loop.rotation.y = (random() - 0.5) * 2.4;
-    loop.rotation.x = (random() - 0.5) * 1.2;
-  }
-  return group;
-}
 
 function filaments(random) {
   const positions = [],
@@ -423,6 +353,10 @@ function makeNebula(type) {
   const field = type === "pleiades" ? 4900 : 3200;
   for (let i = 0; i < field; i++) {
     const p = anchors[i] || [(random() - 0.5) * 24, (random() - 0.5) * 17, (random() - 0.5) * 15];
+    if (type === "pleiades" && i >= anchors.length && i < 1600) {
+      const primary = anchors[i % anchors.length];
+      for (let j = 0; j < 3; j++) p[j] = primary[j] + (random() + random() + random() - 1.5) * 4.65;
+    }
     const color = new THREE.Color().setHSL(
       random() > 0.22 ? 0.57 + 0.08 * random() : 0.08,
       0.65,
@@ -430,9 +364,9 @@ function makeNebula(type) {
     );
     starPositions.push(...p);
     starColors.push(color.r, color.g, color.b);
-    starSizes.push(0.016 + 0.122 * random() ** 11);
+    starSizes.push(0.016 + (type === "pleiades" ? 0.164 : 0.122) * random() ** 11);
     if (i < anchors.length) {
-      const halo = glow("#99cdff", type === "pleiades" ? 4.32 : 1.7, 0.42);
+      const halo = glow("#99cdff", type === "pleiades" ? 3.39 : 1.7, 0.42);
       halo.position.set(...p);
       halo.renderOrder = 2;
       group.add(halo);
@@ -444,7 +378,7 @@ function makeNebula(type) {
   const flares = particles(
     anchors.flat(),
     anchors.flatMap(() => [1.35, 1.59, 2.1]),
-    anchors.map((_, i) => (type === "pleiades" ? 2.25 : 1.23) / (1 + i * 0.24)),
+    anchors.map((_, i) => (type === "pleiades" ? 2.81 : 1.23) / (1 + i * 0.24)),
     1,
   );
   flares.material.fragmentShader = `
@@ -453,6 +387,7 @@ function makeNebula(type) {
       vec2 q=abs(gl_PointCoord-.5)*2.;
       float d=length(q);
       float points=exp(-min(q.x,q.y)*86.-d*4.);
+      points+=.14*exp(-abs(q.x-q.y)*118.-d*6.);
       gl_FragColor=vec4(vColor,(exp(-d*d*395.)+.15*exp(-d*6.)+points*.53)*(1.-smoothstep(.8,1.,d)));
     }`;
   flares.renderOrder = 3;
@@ -468,7 +403,11 @@ function makeNebula(type) {
 
 export function makeObject(object) {
   if (object.model === "sun" || object.model === "proxima")
-    return makeStar(object.model === "proxima");
+    return makeStar(
+      object.model === "proxima",
+      randomGenerator(object.id === "sun" ? 319 : 736),
+      glow,
+    );
   if (object.model === "saturn") return makeSaturn(randomGenerator(603), noiseGLSL);
   if (object.model === "blackhole") return new THREE.Group();
   return makeNebula(object.model);
@@ -495,35 +434,69 @@ export function disposeGroup(group) {
 
 export const blackHoleFragment = `
   precision highp float;
-  uniform vec3 uCamera;uniform mat4 uWorld;uniform mat4 uProjection;
-  uniform float uTime;uniform vec2 uResolution;
+  uniform vec3 uCamera;
+  uniform mat4 uWorld,uProjection;
+  uniform float uTime;
+  uniform vec2 uResolution;
   ${noiseGLSL}
-  vec3 sky(vec3 d){vec3 cell=floor(d*650.);float s=hash(cell);float star=pow(s,190.);
-    return vec3(.012,.018,.027)+vec3(.47,.58,.73)*star;}
-  void main(){vec2 uv=gl_FragCoord.xy/uResolution*2.-1.;
-    vec4 view=uProjection*vec4(uv,1.,1.);vec3 dir=normalize((uWorld*vec4(normalize(view.xyz/view.w),0.)).xyz);
-    vec3 p=uCamera,v=dir,col=vec3(0.);float alpha=0.;bool hit=false;
-    for(int i=0;i<150;i++){
-      float r=length(p);if(r<1.05){hit=true;break;}if(r>65.)break;
-      float stepSize=clamp((r-1.)*.10,.025,.8);
-      vec3 angular=cross(p,v);v=normalize(v-1.5*dot(angular,angular)*p/pow(r,5.)*stepSize);
+  vec3 sky(vec3 d){
+    vec3 p=d*410.,cell=floor(p);
+    float s=hash(cell);
+    float star=smoothstep(.91,1.,s)*exp(-38.*dot(fract(p)-.5,fract(p)-.5));
+    vec3 tint=mix(vec3(.56,.73,.99),vec3(1.,.82,.58),hash(cell+1.7));
+    return vec3(.006,.011,.022)+star*tint*.96;
+  }
+  vec3 plasma(vec3 pos,vec3 ray,float r){
+    vec2 dir=pos.xz/r;
+    float a=atan(dir.y,dir.x)-uTime*.34*pow(3./r,1.5);
+    vec2 flow=vec2(sin(a+r*.48),cos(a+r*.48));
+    float swirl=fbm(vec3(flow*4.2,r*3.43));
+    float grain=fbm(vec3(flow*15.7+swirl,r*11.1));
+    float ring=r+.083*(swirl-.5)+.032*(grain-.5);
+    float striae=noise(vec3(ring*61.,flow*4.4));
+    float threads=noise(vec3(ring*158.,flow*8.2));
+    float density=.39*swirl+.24*grain+.22*striae+.15*threads;
+    float emission=.11+3.3*pow(density,2.71)+2.8*smoothstep(.61,.87,swirl)*grain;
+    float velocity=dot(vec3(-dir.y,0.,dir.x),-ray);
+    float beam=pow(1.+.39*velocity*sqrt(3./r),3.);
+    float heat=1.-smoothstep(2.4,7.9,r);
+    vec3 color=mix(vec3(.69,.127,.027),vec3(1.62,.88,.39),heat);
+    color=mix(color,vec3(2.63,2.22,1.76),smoothstep(.78,1.,heat)*(.21+.62*density));
+    return color*emission*beam*(.63+1.8*heat);
+  }
+  void main(){
+    vec2 uv=gl_FragCoord.xy/uResolution*2.-1.;
+    vec4 view=uProjection*vec4(uv,1.,1.);
+    vec3 dir=normalize((uWorld*vec4(normalize(view.xyz/view.w),0.)).xyz);
+    vec3 p=uCamera,v=dir,col=vec3(0.);
+    float trans=1.;
+    bool hit=false;
+    for(int i=0;i<128;i++){
+      float r=length(p);
+      if(r<1.05){hit=true;break;}
+      if(r>11.&&dot(p,v)>0.)break;
+      float stepSize=clamp((r-1.)*.102,.028,1.5);
+      vec3 angular=cross(p,v);
+      v=normalize(v-1.5*dot(angular,angular)*p/(r*r*r*r*r)*stepSize);
       vec3 nextP=p+v*stepSize;
       if(p.y*nextP.y<0.){
-        float f=abs(p.y)/(abs(p.y)+abs(nextP.y));vec3 crossP=mix(p,nextP,f);float diskR=length(crossP.xz);
-        if(diskR>2.2&&diskR<8.5){
-          float a=atan(crossP.z,crossP.x);float spin=uTime*.18/sqrt(diskR);
-          float grain=fbm(vec3(diskR*3.,sin(a-spin)*9.,cos(a-spin)*9.));
-          float rings=.55+.45*fbm(vec3(diskR*11.,sin(a-spin+diskR*.6)*3.,cos(a-spin+diskR*.6)*3.));float fade=smoothstep(2.2,2.65,diskR)*(1.-smoothstep(6.,8.5,diskR));
-          float intensity=(.25+grain*1.2)*rings*fade;float beaming=1.+dot(normalize(vec3(-crossP.z,0.,crossP.x)),-v)*.78;
-          vec3 hot=mix(vec3(2.28,1.56,.85),vec3(.88,.27,.066),smoothstep(2.2,8.5,diskR));
-          float opacity=.82*fade;col+=hot*intensity*beaming*(1.-alpha);alpha+=opacity*(1.-alpha);
+        float f=abs(p.y)/(abs(p.y)+abs(nextP.y));
+        vec3 crossP=mix(p,nextP,f);
+        float diskR=length(crossP.xz);
+        if(diskR>2.19&&diskR<8.75){
+          float fade=smoothstep(2.19,2.84,diskR)*(1.-smoothstep(5.87,8.75,diskR));
+          col+=plasma(crossP,v,diskR)*fade*trans;
+          trans*=1.-.93*fade;
         }
       }
       p=nextP;
     }
-    if(!hit)col+=sky(v)*(1.-alpha);
-    float impact=length(cross(uCamera,dir));float photon=exp(-pow(abs(impact-2.68)*8.,2.))*.35;
-    col+=vec3(1.,.65,.32)*photon;col=col/(.7+col);col=pow(col,vec3(.8));
-    gl_FragColor=vec4(col,1.);
+    if(!hit)col+=sky(v)*trans;
+    float impact=length(cross(uCamera,dir));
+    float d=abs(impact-2.68);
+    float photon=.79*exp(-d*98.)+.16*exp(-d*14.);
+    col+=vec3(1.,.78,.49)*photon;
+    col=col/(.87+col);
+    gl_FragColor=vec4(pow(col,vec3(.81)),1.);
   }
 `;

@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
 // один отсчёт даёт три независимых значения шума
-function turbulence() {
+let fieldTexture;
+export function turbulence() {
+  if (fieldTexture) return fieldTexture;
   const n = 64;
   const data = new Uint8Array(n ** 3 * 4);
   let seed = 5284;
@@ -14,6 +16,7 @@ function turbulence() {
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.wrapS = texture.wrapT = texture.wrapR = THREE.RepeatWrapping;
   texture.needsUpdate = true;
+  fieldTexture = texture;
   return texture;
 }
 
@@ -112,12 +115,27 @@ const medium = `
       gas=core*.19+fiber*.62+shell*.08;
       dust=(core+shell*1.25)*smoothstep(.16,.55,n.z)*1.4;
     #else
-      vec3 q=p/vec3(7.8,5.46,4.);
-      float streak=field((p+.49*n)*vec3(.52,7.6,2.)).r;
-      float silk=pow(max(.0,.47+streak+.34*n.g),3.);
-      gas=fog(length(q))*silk*.85*grain;
-      light=vec3(.15,.42,1.13)*gas;
-      dust=.37*gas;
+      vec3 q=p/vec3(7.46,5.96,4.85);
+      vec3 r=p+.27*a+.097*b+.041*k;
+      float bend=r.x*.41+r.y+.36*sin(.6*r.x);
+      vec3 fil=field(vec3(.48*r.x,6.*bend,.89*r.z));
+      float streak=field(vec3(1.35*r.x,18.*bend+fil.y,1.76*r.z)).r;
+      float silk=pow(max(.0,.49+fil.x+.46*streak+.42*n.g),2.4);
+      float layer=bell((r.z-.49+.18*r.x+.07*r.y)*2.85);
+      float veil=bell((r.z-.34*r.y+1.26)*1.74);
+      float clouds=fog(length(q+.12*n));
+      vec3 d=p-vec3(2.,-2.5,0.);
+      float young=1./(.45+dot(d,d));
+      d=p-vec3(-3.,1.2,1.);
+      young+=.94/(.39+dot(d,d));
+      d=p-vec3(-.5,-.2,1.3);
+      young+=.84/(.68+dot(d,d));
+      float knot=bell((p.y+1.79+.43*r.x+.23*b.z)*1.43);
+      float threads=silk*(layer*1.8+veil+.025)*(1.05+.31*n.x);
+      float crosswind=field(vec3(r.x*9.+r.y*4.6,r.y*.93,r.z*2.)).x;
+      gas=clouds*(.16*grain+threads+veil*knot*(.51+crosswind)*1.45);
+      light=mix(vec3(.075,.29,.97),vec3(.48,.87,1.38),min(.87,young*.51))*gas*(.43+2.25*young);
+      dust=gas*.24+clouds*smoothstep(.07,.57,n.r)*layer*2.45;
     #endif
     float fade=1.-smoothstep(7.4,8.94,max(abs(p.x),max(abs(p.y),abs(p.z))));
     return max(vec4(light,gas+dust),0.)*fade;

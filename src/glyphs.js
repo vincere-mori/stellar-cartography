@@ -18,15 +18,70 @@ export function glyph(index) {
 }
 
 export function inscription(canvas) {
+  if (!canvas.transferControlToOffscreen || !window.Worker)
+    return animate(canvas, window, performance.now());
+
+  const worker = new Worker(import.meta.url, { type: "module" });
+  const start = performance.timeOrigin + performance.now();
+  const surface = canvas.transferControlToOffscreen();
+  const observer = new ResizeObserver(() => worker.postMessage(bounds()));
+  function bounds() {
+    return { width: canvas.clientWidth, height: canvas.clientHeight, devicePixelRatio };
+  }
+  const replacement = canvas.cloneNode(false);
+  let fallback;
+  function detach() {
+    observer.disconnect();
+    worker.terminate();
+    canvas.replaceWith(replacement);
+  }
+  worker.onerror = () => {
+    detach();
+    fallback = animate(replacement, window, start - performance.timeOrigin);
+  };
+  worker.postMessage({ ...bounds(), surface, start }, [surface]);
+  observer.observe(canvas);
+  return () => (fallback ? fallback() : detach());
+}
+
+if (typeof document === "undefined" && typeof self !== "undefined") {
+  const size = {};
+  self.onmessage = ({ data }) => {
+    Object.assign(size, data);
+    if (data.surface) animate(data.surface, size, data.start - performance.timeOrigin);
+  };
+}
+
+function animate(canvas, viewport, start) {
   const ctx = canvas.getContext("2d");
   const paths = shapes.map((s) => new Path2D(s));
-  const start = performance.now();
+  const stamps = new Map();
+  function stamp(color) {
+    if (stamps.has(color)) return stamps.get(color);
+    const strip =
+      typeof OffscreenCanvas !== "undefined"
+        ? new OffscreenCanvas(1, 1)
+        : document.createElement("canvas");
+    strip.width = 36 * paths.length;
+    strip.height = 44;
+    const brush = strip.getContext("2d");
+    brush.scale(1.25, 1.25);
+    brush.translate(2.4, 1.6);
+    brush.lineWidth = 1.72;
+    brush.strokeStyle = color;
+    for (const path of paths) {
+      brush.stroke(path);
+      brush.translate(28.8, 0);
+    }
+    stamps.set(color, strip);
+    return strip;
+  }
   let request;
   function draw(now) {
     const t = Math.max(0, now - start) / 1000;
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight,
-      d = Math.min(1.5, devicePixelRatio);
+    const w = canvas.clientWidth ?? viewport.width,
+      h = canvas.clientHeight ?? viewport.height,
+      d = Math.min(1.5, viewport.devicePixelRatio);
     if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) {
       canvas.width = Math.round(w * d);
       canvas.height = Math.round(h * d);
@@ -42,6 +97,21 @@ export function inscription(canvas) {
       cy = h * 0.444;
     const gather = Math.min(1, Math.max(0, (t - 1.1) * 0.9)) ** 2;
     function sign(id, x, y, size, rotation, alpha, color) {
+      if (alpha < 0.008) return;
+      if (size === 18) {
+        ctx.globalAlpha = alpha;
+        const image = stamp(color);
+        const sx = (id % paths.length) * 36;
+        if (!rotation) ctx.drawImage(image, sx, 0, 36, 44, x - 8, y - 10, 16, 20);
+        else {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(rotation);
+          ctx.drawImage(image, sx, 0, 36, 44, -8, -10, 16, 20);
+          ctx.restore();
+        }
+        return;
+      }
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rotation);
@@ -91,14 +161,14 @@ export function inscription(canvas) {
       ctx.arc(0, 0, r * radius, rotation * t, rotation * t + 6.283 * bloom);
       ctx.stroke();
     }
+    ctx.beginPath();
     for (let i = 0; i < 144; i++) {
       const a = (i * Math.PI) / 72 + t * 0.09;
       const v = i % 6 === 0 ? 1.24 : 1.19;
-      ctx.beginPath();
       ctx.moveTo(r * 1.16 * Math.cos(a), r * 1.16 * Math.sin(a));
       ctx.lineTo(r * v * Math.cos(a), r * v * Math.sin(a));
-      ctx.stroke();
     }
+    ctx.stroke();
     for (let i = 0; i < 24; i++) {
       const angle = (i * Math.PI) / 12 - t * 0.15;
       sign(

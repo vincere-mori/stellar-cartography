@@ -148,7 +148,7 @@ test("stops can be reordered and skipped without losing the next destination", (
   assert.deepEqual(state.route, ["saturn", "crab"]);
 });
 
-test("the journal keeps the current ship location last after a return visit", () => {
+test("the journal keeps the current destination last after a return visit", () => {
   const state = createState();
   for (const id of ["sun", "saturn", "sun"]) {
     selectObject(state, id);

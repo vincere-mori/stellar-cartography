@@ -97,12 +97,15 @@ for (const object of objects) {
 
 function renderLabels(points, width, height) {
   if (cinematic || !width) return;
+  for (const { id, visible } of points) {
+    const button = labels.get(id);
+    if (button.hidden === visible) button.hidden = !visible;
+  }
   const used = [];
   const priority = (id) => (id === state.selected ? 2 : id === origin() ? 1 : 0);
   points.sort((a, b) => priority(b.id) - priority(a.id));
   for (const { id, visible, x, y } of points) {
     const button = labels.get(id);
-    button.hidden = !visible;
     if (!visible) continue;
     const name = button.querySelector("span");
     const half = name.offsetWidth / 2;
@@ -205,7 +208,7 @@ function syncUI() {
         : "К карте";
   $("#launch").disabled = !scene;
   $("#flight").hidden = !flight;
-  for (const name of ["#route-nav", "#catalog-nav", "#journal-nav", "#queue", "#hangar", "#cinema"])
+  for (const name of ["#route-nav", "#catalog-nav", "#journal-nav", "#queue", "#cinema"])
     $(name).disabled = flight;
   for (const [id, button] of labels) {
     button.setAttribute("aria-pressed", String(id === object.id));
@@ -214,7 +217,7 @@ function syncUI() {
   }
   $("#next").hidden = !state.route.length || flight || orbit;
   if (state.route.length) $("#next-name").textContent = getObject(state.route[0]).name;
-  scene?.select(object.id, origin(), state.route);
+  if (state.mode === "map") scene?.select(object.id, origin(), state.route);
 }
 
 function select(id) {
@@ -249,7 +252,7 @@ function launch(followRoute = false) {
   history.replaceState(null, "", "#" + state.selected);
   if (cinematic) toggleCinema();
   $("#flight-name").textContent = getObject(state.selected).name;
-  $("#flight-phase").textContent = "Разгон";
+  $("#flight-sigil").innerHTML = glyph(objects.indexOf(getObject(state.selected)));
   scene.startFlight(getObject(state.selected));
   tone(100, 1.1);
   syncUI();
@@ -320,13 +323,10 @@ $("#depart").onclick = $("#next").onclick = () => {
 async function init() {
   try {
     const { SpaceScene } = await import("./src/scene.js");
-    scene = new SpaceScene($("#scene"), {
+    scene = await SpaceScene.create($("#scene"), {
       onLabels: renderLabels,
       onRotation: (value) => $("#rotate").setAttribute("aria-pressed", String(value)),
       onFPS: (fps) => ($("#fps").textContent = fps + " FPS"),
-      onFlightProgress: (p) => {
-        $("#flight-phase").textContent = p < 0.25 ? "Разгон" : p < 0.78 ? "Переход" : "Подлёт";
-      },
       onArrive: (object, preview) => {
         const last = state.route.length === 1 && state.route[0] === state.selected;
         if (!arrive(state, !preview)) return;
@@ -341,15 +341,9 @@ async function init() {
     });
     selectObject(state, location.hash.slice(1) || state.route[0]);
     openViewLink();
-    $("#intro").addEventListener(
-      "close",
-      () => {
-        if (location.hash === "#strizh") $("#hangar").click();
-      },
-      { once: true },
-    );
-    intro.ready();
     syncUI();
+    await new Promise(requestAnimationFrame);
+    intro.ready();
   } catch (error) {
     console.error(error);
     renderError("Не удалось запустить 3D. Проверьте поддержку WebGL 2 и аппаратное ускорение.");
@@ -397,29 +391,6 @@ $("#object-list").onclick = $("#journal-list").onclick = (event) => {
 $("#launch").onclick = () => launch();
 $("#skip-flight").onclick = () => scene?.finishFlight();
 $("#return-map").onclick = $("#map-nav").onclick = $(".brand").onclick = goMap;
-$("#hangar").onclick = () => {
-  $("#ship-dialog").showModal();
-  scene?.inspectShip($("#ship-view"));
-  $("#angles button").click();
-};
-$("#angles").onclick = (event) => {
-  const angle = event.target.dataset.angle;
-  if (!angle) return;
-  const notes = {
-    full: "Потяните за корпус, чтобы повернуть корабль. Приближайте колесом или двумя пальцами.",
-    bridge: "Под козырьком рубки видны смотровые окна. За рубкой стоит антенная мачта.",
-    engines: "Два маршевых двигателя вынесены по бокам. Между ними видны сопла меньшего диаметра.",
-    sensors: "Между носовыми балками расположен блок оптики. На концах балок стоят дальномеры.",
-  };
-  $("#ship-note").textContent = notes[angle];
-  for (const b of $("#angles").children)
-    b.setAttribute("aria-pressed", String(b.dataset.angle === angle));
-  scene?.shipAngle(angle);
-};
-$("#ship-dialog").onclose = () => {
-  scene?.closeHangar();
-  if (location.hash === "#strizh") history.replaceState(null, "", "#" + state.selected);
-};
 $("#snapshot").onclick = () => scene?.snapshot();
 
 $("#zoom-in").addEventListener("click", () => scene?.zoom(0.8));
@@ -529,7 +500,6 @@ function openViewLink() {
 window.addEventListener("hashchange", () => {
   if (openViewLink()) return;
   const id = location.hash.slice(1);
-  if (id === "strizh" && !document.querySelector("dialog[open]")) $("#hangar").click();
   if (getObject(id)) select(id);
 });
 syncUI();

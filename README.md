@@ -4,8 +4,6 @@
 <p align="center">
   <a href="https://vincere-mori.github.io/stellar-cartography/"><strong>Открыть карту</strong></a>
   &nbsp; / &nbsp;
-  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh">Осмотреть корабль</a>
-  &nbsp; / &nbsp;
   <a href="README_EN.md">English</a>
 </p>
 
@@ -36,22 +34,22 @@
   <a href="https://vincere-mori.github.io/stellar-cartography/#sgr-a/full"><img src="docs/centre.jpg" alt="Стрелец A*" width="49%"></a>
 </p>
 
+Вокруг тёмной середины [солнечного пятна](https://vincere-mori.github.io/stellar-cartography/#sun/spots) расходятся тонкие волокна. У края [Проксимы Центавра](https://vincere-mori.github.io/stellar-cartography/#proxima/corona) над поверхностью поднимаются дуги плазмы. В [Плеядах](https://vincere-mori.github.io/stellar-cartography/#pleiades/veil) поверните камеру в сторону, чтобы разглядеть звёзды за голубой пылью.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#sun/spots"><img src="docs/sun.jpg" alt="Солнечные пятна" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#proxima/full"><img src="docs/proxima.jpg" alt="Проксима Центавра" width="49%"></a>
+</p>
+
 Ракурсы под названием меняют адрес страницы. Скопируйте ссылку, чтобы вернуться к тому же виду. В каталоге работает поиск по названию и номеру Мессье. В разделе "Об объекте" есть характеристики и ссылки на NASA.
 
 ## Свой маршрут
 
 Добавляйте остановки через **Shift + клик**. На телефоне выберите объект и нажмите "В маршрут". Во вкладке "Маршрут" расставьте остановки по порядку и нажмите "В путь". Если список пуст, можно выбрать готовый маршрут из пяти остановок от Солнца до центра галактики.
 
-После прибытия **Enter** отправит корабль дальше. Если отменить перелёт, остановка останется в списке. Браузер запоминает маршрут, положение корабля и журнал наблюдений.
+После прибытия нажмите **Enter**, чтобы перейти к следующей остановке. Если отменить перелёт, остановка останется в списке. Браузер запоминает маршрут и журнал наблюдений.
 
-## SC-01 / Стриж
-
-Нажмите на знак корабля вверху справа, чтобы открыть [ангар](https://vincere-mori.github.io/stellar-cartography/#strizh). В полёте видна та же модель. В ангаре можно приблизить окна рубки, осмотреть оптику между носовыми балками и заглянуть внутрь сопел.
-
-<p align="center">
-  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh"><img src="docs/hangar.jpg" alt="Стриж в ангаре" width="49%"></a>
-  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh"><img src="docs/flight.jpg" alt="Вид с кормы в полёте" width="49%"></a>
-</p>
+[![Перелёт к Сатурну](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#saturn)
 
 | Управление | Действие |
 | --- | --- |
@@ -75,15 +73,13 @@ python -m http.server 7821 --bind 127.0.0.1
 Откройте [localhost:7821](http://localhost:7821) в браузере с WebGL 2. Three.js, шрифты и модели уже в репозитории. GitHub Pages публикует сайт из ветки `main`.
 
 <details>
-<summary>Исходники, сборка модели и тесты</summary>
+<summary>Исходники, текстуры и тесты</summary>
 
 [Камера и перелёты](src/scene.js), [Сатурн](src/saturn.js), [графика карты](src/models.js), [знаки](src/glyphs.js), [объёмные туманности](src/nebula.js) и [каталог с источниками](src/catalog.js).
 
-У [модели корабля](assets/strizh.glb) 33 340 треугольников и девять материалов. Для сборки нужны Python с NumPy и Pillow и Blender 4.5. Редактируемая сцена сохранится в `artifacts/Strizh.blend`. Последняя команда отдельно создаёт текстуры карты.
+За следы звёзд отвечает [шейдер перелёта](src/transit.js), за поверхность Солнца и Проксимы - [модель звезды](src/stars.js). [Ракурсы](src/views.js) заданы в координатах объектов. Для сборки текстур карты нужны Python, NumPy и Pillow.
 
 ```bash
-python scripts/hull.py
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/strizh.py
 python scripts/sky.py
 ```
 

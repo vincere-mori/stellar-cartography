@@ -4,8 +4,6 @@
 <p align="center">
   <a href="https://vincere-mori.github.io/stellar-cartography/"><strong>Open the atlas</strong></a>
   &nbsp; / &nbsp;
-  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh">Inspect the ship</a>
-  &nbsp; / &nbsp;
   <a href="README.md">Русский</a>
 </p>
 
@@ -36,22 +34,22 @@ Turn the [Pillars of Creation](https://vincere-mori.github.io/stellar-cartograph
   <a href="https://vincere-mori.github.io/stellar-cartography/#sgr-a/full"><img src="docs/centre.jpg" alt="Sagittarius A*" width="49%"></a>
 </p>
 
+Zoom in on the [sunspots](https://vincere-mori.github.io/stellar-cartography/#sun/spots) to see the fine strands around each dark centre. On [Proxima Centauri](https://vincere-mori.github.io/stellar-cartography/#proxima/corona), follow the loops of plasma above the limb. In the [Pleiades](https://vincere-mori.github.io/stellar-cartography/#pleiades/veil), drag sideways to see the stars behind the blue dust.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#sun/spots"><img src="docs/sun.jpg" alt="Sunspot detail" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#proxima/full"><img src="docs/proxima.jpg" alt="Proxima Centauri" width="49%"></a>
+</p>
+
 Choose a view below the name, then copy the URL to share that angle. Search **Каталог** by name or Messier number. **Об объекте** opens the measurements and NASA references.
 
 ## A course of your own
 
 **Shift + click** adds a stop. On a phone, select a marker and tap **В маршрут**. Open **Маршрут** to reorder the stops and choose **В путь** to depart. An empty route also offers a five-stop trip from the Sun to the galactic centre.
 
-After arrival, **Enter** takes you to the next stop. Cancelling a flight keeps the stop in the queue. The browser remembers the route, current location and journal.
+Press **Enter** after arrival to move to the next stop. Cancelling a flight keeps the stop in the queue. The browser remembers the route and journal.
 
-## SC-01 / Strizh
-
-Click the ship icon at the top right to open the [hangar](https://vincere-mori.github.io/stellar-cartography/#strizh). The same model flies during the jump. In the hangar you can orbit it, inspect the bridge and optics, and look inside the engine bells.
-
-<p align="center">
-  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh"><img src="docs/hangar.jpg" alt="Strizh in the hangar" width="49%"></a>
-  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh"><img src="docs/flight.jpg" alt="Rear view during a jump" width="49%"></a>
-</p>
+[![Flight to Saturn](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#saturn)
 
 | Input | Action |
 | --- | --- |
@@ -79,11 +77,9 @@ Open [localhost:7821](http://localhost:7821) in a WebGL 2 browser. Three.js, fon
 
 [SpaceScene](src/scene.js) handles the camera and travel. [Models](src/models.js), [Saturn](src/saturn.js) and [nebulae](src/nebula.js) contain the shaders. The [catalog](src/catalog.js) holds the object data and references.
 
-The [ship](assets/strizh.glb) has 33,340 triangles and nine materials. Rebuild it using Python with NumPy and Pillow, then Blender 4.5. The editable scene is written to `artifacts/Strizh.blend`. The last command regenerates the chart textures separately.
+The [transit shader](src/transit.js) draws the trails between views. [Stellar surfaces](src/stars.js) and [camera positions](src/views.js) are separate modules. To rebuild the chart textures, use Python with NumPy and Pillow.
 
 ```bash
-python scripts/hull.py
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/strizh.py
 python scripts/sky.py
 ```
 

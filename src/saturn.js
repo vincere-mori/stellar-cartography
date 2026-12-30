@@ -9,6 +9,15 @@ function radialProfile(random) {
     0.001 + random() ** 4 * 0.026,
     (random() - 0.54) * 0.64,
   ]);
+  const stripes = new Float32Array(size);
+  for (const [center, scale, depth] of bands) {
+    const start = Math.max(0, Math.floor(((center - 3 * scale - 2.25) * size) / 2.5));
+    const end = Math.min(size, Math.ceil(((center + 3 * scale - 2.25) * size) / 2.5));
+    for (let i = start; i < end; i++) {
+      const d = (2.25 + (i / size) * 2.5 - center) / scale;
+      if (Math.abs(d) < 3) stripes[i] += depth * Math.exp(-d * d);
+    }
+  }
   for (let i = 0; i < size; i++) {
     const r = 2.25 + (i / size) * 2.5;
     let tau = 0;
@@ -18,11 +27,7 @@ function radialProfile(random) {
     else if (r < 4.045) tau = 0.045;
     else if (r < 4.54) tau = 0.59 + 0.12 * Math.cos(r * 39);
     else if (Math.abs(r - 4.65) < 0.009) tau = 0.32;
-    let stripe = 0;
-    for (const [center, scale, depth] of bands) {
-      const d = (r - center) / scale;
-      if (Math.abs(d) < 3) stripe += depth * Math.exp(-d * d);
-    }
+    const stripe = stripes[i];
     const waves = Math.sin(427 * r + 17 * Math.sin(r * 3)) * 0.063 + Math.sin(833 * r) * 0.051;
     tau *= Math.max(0.05, 1 + stripe + waves + 0.21 * (random() - 0.5));
     if (Math.abs(r - 4.426) < 0.009 || Math.abs(r - 4.522) < 0.003) tau *= 0.05;

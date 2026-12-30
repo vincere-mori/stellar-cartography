@@ -9,20 +9,28 @@
       content="Проложите маршрут по Млечному Пути и рассмотрите звёзды, Сатурн, туманности и Стрелец A* в 3D."
     />
     <title>Stellar Cartography</title>
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=89d4d7f" />
-    <link rel="stylesheet" href="./style.css?v=89d4d7f" />
+    <link rel="preload" as="image" href="./assets/milky-way.webp" />
+    <link rel="preload" as="image" href="./assets/deep.webp" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=atlas3" />
+    <link rel="stylesheet" href="./style.css?v=atlas3" />
     <script type="importmap">
       {
         "imports": {
+          "./src/glyphs.js": "./src/glyphs.js?v=atlas3",
+          "./src/saturn.js": "./src/saturn.js?v=atlas3",
+          "./src/views.js": "./src/views.js?v=atlas3",
           "three": "./vendor/three.module.js",
-          "./src/intro.js": "./src/intro.js?v=89d4d7f",
-          "./src/state.js": "./src/state.js?v=89d4d7f",
-          "./src/scene.js": "./src/scene.js?v=89d4d7f",
-          "./src/models.js": "./src/models.js?v=89d4d7f",
-          "./src/nebula.js": "./src/nebula.js?v=89d4d7f"
+          "./src/intro.js": "./src/intro.js?v=atlas3",
+          "./src/state.js": "./src/state.js?v=atlas3",
+          "./src/scene.js": "./src/scene.js?v=atlas3",
+          "./src/models.js": "./src/models.js?v=atlas3",
+          "./src/nebula.js": "./src/nebula.js?v=atlas3"
         }
       }
     </script>
+    <link rel="modulepreload" href="./src/scene.js?v=atlas3" />
+    <link rel="modulepreload" href="./vendor/three.module.js" />
+    <link rel="modulepreload" href="./vendor/three.core.js" />
   </head>
   <body data-mode="map">
     <dialog id="intro" aria-labelledby="intro-title">
@@ -32,7 +40,7 @@
     </dialog>
     <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg?v=89d4d7f" alt="" />
+        <img src="./assets/favicon.svg?v=atlas3" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
@@ -42,11 +50,6 @@
         <button id="journal-nav">Журнал</button>
       </nav>
       <div class="utilities">
-        <button id="hangar" title="Осмотреть корабль Стриж" aria-label="Осмотреть корабль Стриж">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2 3 21l9-5 9 5Z M12 2v14M6 13l6-3 6 3" /></svg
-          ><span>Стриж</span>
-        </button>
         <button
           id="sound"
           data-icon="soundOff"
@@ -107,7 +110,7 @@
       </div>
 
       <div id="flight" hidden>
-        <div id="flight-phase"></div>
+        <span id="flight-sigil" aria-hidden="true"></span>
         <strong id="flight-name"></strong>
         <button id="skip-flight">Пропустить <span data-icon="jump"></span></button>
       </div>
@@ -178,20 +181,6 @@
       <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
       <div id="object-dialog-content"></div>
     </dialog>
-    <dialog id="ship-dialog" aria-labelledby="ship-title">
-      <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
-      <h2 id="ship-title">Стриж / SC-01</h2>
-      <div id="ship-view"></div>
-      <div id="angles" aria-label="Ракурсы корабля">
-        <button data-angle="full">Общий вид</button>
-        <button data-angle="bridge">Рубка</button>
-        <button data-angle="engines">Двигатели</button>
-        <button data-angle="sensors">Оптика</button>
-      </div>
-      <p id="ship-note">
-        Поверните корабль мышью или пальцем. Колесо и жест двумя пальцами меняют масштаб.
-      </p>
-    </dialog>
     <dialog id="help-dialog" aria-labelledby="help-title">
       <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
       <h2 id="help-title">Управление</h2>
@@ -252,6 +241,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js?v=89d4d7f"></script>
+    <script type="module" src="./app.js?v=atlas3"></script>
   </body>
 </html>

@@ -46,17 +46,7 @@ test("browser module imports resolve without a bundler or CDN", async () => {
   assert.ok(seen.has(resolve(root, "src/models.js")));
 });
 
-test("map markers and the self-contained ship are available offline", async () => {
+test("map markers and the star field are available offline", async () => {
   for (const { id } of objects) await access(resolve(root, "assets", id + ".webp"));
-  for (const name of ["deep.webp", "milky-way.webp", "strizh.png"])
-    await access(resolve(root, "assets", name));
-
-  const bytes = await readFile(resolve(root, "assets/strizh.glb"));
-  assert.equal(bytes.toString("ascii", 0, 4), "glTF");
-  assert.equal(bytes.readUInt32LE(4), 2);
-  assert.equal(bytes.readUInt32LE(8), bytes.length);
-  const gltf = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
-  assert.ok(gltf.meshes.length && gltf.images.length);
-  assert.ok(gltf.images.every((image) => Number.isInteger(image.bufferView)));
-  assert.ok(gltf.buffers.every((buffer) => !buffer.uri));
+  for (const name of ["deep.webp", "milky-way.webp"]) await access(resolve(root, "assets", name));
 });
