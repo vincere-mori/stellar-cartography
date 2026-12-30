@@ -226,6 +226,7 @@ function syncUI() {
   document.title = `${orbit ? object.name : "Млечный Путь"} | Stellar Cartography`;
   showViews(orbit ? object : null);
   $("#rotate").setAttribute("aria-pressed", String(!!scene?.rotating()));
+  if (scene) markStill(scene.still);
   $("#detail-sigil").innerHTML = glyph(objects.indexOf(object));
   $("#return-map").hidden = !flight;
   $("#map-nav").setAttribute("aria-current", state.mode === "map" ? "page" : "false");
@@ -375,6 +376,7 @@ async function init() {
     const { SpaceScene } = await import("./src/scene.js");
     scene = await SpaceScene.create($("#scene"), {
       onLabels: renderLabels,
+      onStill: markStill,
       onRotation: (value) => $("#rotate").setAttribute("aria-pressed", String(value)),
       onFPS: (fps) => ($("#fps").textContent = fps + " FPS"),
       onArrive: (object, preview) => {
@@ -456,6 +458,16 @@ $("#object-list").onclick = $("#journal-list").onclick = (event) => {
 $("#launch").onclick = () => launch();
 $("#skip-flight").onclick = () => scene?.finishFlight();
 $("#return-map").onclick = $("#map-nav").onclick = $(".brand").onclick = goMap;
+function markStill(still) {
+  const button = $("#motion");
+  button.title = still ? "Продолжить анимацию" : "Приостановить анимацию";
+  button.setAttribute("aria-label", button.title);
+  button.innerHTML = icon(still ? "play" : "pause");
+}
+$("#motion").onclick = () => {
+  scene.still = !scene.still;
+  markStill(scene.still);
+};
 $("#snapshot").onclick = () => scene?.snapshot();
 
 $("#zoom-in").addEventListener("click", () => scene?.zoom(0.8));
@@ -548,6 +560,7 @@ document.addEventListener("keydown", (event) => {
   else if (key === "-" || key === "_") scene?.zoom(1.25);
   else if (key === "+" || key === "=") scene?.zoom(0.8);
   else if (key === "0" && state.mode !== "flight") resetView();
+  else if (event.code === "KeyA" && state.mode === "orbit") $("#motion").click();
   else if (event.code === "KeyP" && state.mode === "orbit") scene?.snapshot();
   else return;
   event.preventDefault();

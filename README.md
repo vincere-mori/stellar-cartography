@@ -1,5 +1,5 @@
 <h1 align="center">Stellar Cartography</h1>
-<p align="center">Вращающаяся карта Млечного Пути и двенадцать объектов, которые можно рассмотреть вблизи</p>
+<p align="center">Вращающаяся карта Млечного Пути и шестнадцать объектов, которые можно рассмотреть вблизи</p>
 
 <p align="center">
   <a href="https://vincere-mori.github.io/stellar-cartography/"><strong>Открыть карту</strong></a>
@@ -10,6 +10,27 @@
 [![Карта Млечного Пути](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
 ## Куда заглянуть
+
+На [дневной стороне Земли](https://vincere-mori.github.io/stellar-cartography/#earth/day) облака отбрасывают тени на океан. Переключитесь на [ночную](https://vincere-mori.github.io/stellar-cartography/#earth/night) и проследите по огням городов, как Нил разветвляется у Средиземного моря. В ракурсе [«Горизонт»](https://vincere-mori.github.io/stellar-cartography/#earth/dawn) видна тонкая голубая полоса атмосферы.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#earth/full"><img src="docs/earth.jpg" alt="Земля на границе дня и ночи" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#earth/night"><img src="docs/night.jpg" alt="Огни городов у Средиземного моря" width="49%"></a>
+</p>
+
+На Венере выберите [«Радар»](https://vincere-mori.github.io/stellar-cartography/#venus/radar), чтобы заглянуть под облака. Цвета рельефа на радиолокационной карте условные.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#venus/full"><img src="docs/venus.jpg" alt="Облака Венеры" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#venus/radar"><img src="docs/radar.jpg" alt="Венера по данным радара Magellan" width="49%"></a>
+</p>
+
+У Меркурия приблизьте [кратеры](https://vincere-mori.github.io/stellar-cartography/#mercury/craters). Уран удобнее рассматривать с [полюса](https://vincere-mori.github.io/stellar-cartography/#uranus/pole), откуда видны узкие кольца.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#mercury/full"><img src="docs/mercury.jpg" alt="Меркурий" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#uranus/full"><img src="docs/uranus.jpg" alt="Уран и его кольца" width="49%"></a>
+</p>
 
 На Луне загляните в [кратер Тихо](https://vincere-mori.github.io/stellar-cartography/#moon/tycho). Его центральный пик отбрасывает короткую тень. На Марсе по обе стороны [долин Маринер](https://vincere-mori.github.io/stellar-cartography/#mars/valleys) видны обрывы.
 
@@ -75,7 +96,14 @@
 | Enter / Esc | Вылететь или пропустить перелёт / отменить или вернуться |
 | / | Открыть поиск |
 | 0 / H | Сбросить камеру / скрыть интерфейс |
+| A | Остановить или продолжить анимацию |
 | P | Сохранить снимок с орбиты в PNG |
+
+Все 16 объектов движутся в ускоренном времени. Клавиша A останавливает анимацию, камеру по-прежнему можно вращать.
+
+Для Земли использованы [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) за август 2004 года и [карта облаков](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) NASA / GSFC (Reto Stöckli). Огни городов взяты из [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) за 2016 год (NASA Earth Observatory, Joshua Stevens, Suomi NPP / VIIRS). Движение облаков смоделировано.
+
+Поверхность Меркурия собрана по снимкам [MESSENGER](https://science.nasa.gov/photojournal/enhanced-color-mercury-map/) (NASA / Johns Hopkins APL / Carnegie Institution of Washington), Венеры по данным радара [Magellan](https://astrogeology.usgs.gov/search/map/venus_magellan_global_c3_mdir_synthetic_color_mosaic_4641m) (NASA / USGS).
 
 За цвет и рельеф Луны отвечают карты LROC и LOLA из [NASA / GSFC, CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) (Ernie Wright). Поверхность Марса собрана по мозаике [USGS, Viking MDIM 2.1](https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m). Облачные пояса Юпитера и Нептуна созданы процедурно. Вихри передают характер атмосферы, их положение условное.
 
@@ -107,6 +135,12 @@ python scripts/sky.py
 ```bash
 python scripts/terrain.py path/to/maps
 python scripts/clouds.py
+```
+
+Для [Земли](src/earth.js), Меркурия и Венеры скачайте в ту же папку [world.topo.bathy.200408.3x5400x2700.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/august/world.topo.bathy.200408.3x5400x2700.jpg), [cloud_combined_2048.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/cloud_combined_2048.jpg), [BlackMarble_2016_3km_gray.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_3km_gray.jpg), [PIA17386.jpg](https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia17/pia17386/PIA17386.jpg), [Venus_Magellan_C3-MDIR_Colorized_Global_Mosaic_4641m.tif](https://planetarymaps.usgs.gov/mosaic/Venus_Magellan_C3-MDIR_Colorized_Global_Mosaic_4641m.tif).
+
+```bash
+python scripts/planets.py path/to/maps
 ```
 
 Для тестов нужен Node.js 22 или новее.

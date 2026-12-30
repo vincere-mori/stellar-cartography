@@ -1,5 +1,5 @@
 <h1 align="center">Stellar Cartography</h1>
-<p align="center">A rotating chart of the Milky Way with twelve objects to explore in 3D</p>
+<p align="center">A rotating chart of the Milky Way with sixteen objects to explore in 3D</p>
 
 <p align="center">
   <a href="https://vincere-mori.github.io/stellar-cartography/"><strong>Open the atlas</strong></a>
@@ -10,6 +10,27 @@
 [![Milky Way chart](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
 ## Where to look
+
+On the [day side of Earth](https://vincere-mori.github.io/stellar-cartography/#earth/day), clouds cast shadows on the ocean. Switch to [night](https://vincere-mori.github.io/stellar-cartography/#earth/night) and follow the lights along the Nile to its delta. Look along the [horizon](https://vincere-mori.github.io/stellar-cartography/#earth/dawn) for the thin blue rim of the atmosphere.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#earth/full"><img src="docs/earth.jpg" alt="Earth at twilight" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#earth/night"><img src="docs/night.jpg" alt="City lights around the Mediterranean" width="49%"></a>
+</p>
+
+On Venus, select [Радар](https://vincere-mori.github.io/stellar-cartography/#venus/radar) to see the surface beneath the clouds. The radar mosaic uses false colour.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#venus/full"><img src="docs/venus.jpg" alt="Venus cloud cover" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#venus/radar"><img src="docs/radar.jpg" alt="Magellan radar mosaic of Venus" width="49%"></a>
+</p>
+
+Zoom in on [Mercury’s craters](https://vincere-mori.github.io/stellar-cartography/#mercury/craters). For a clear view of the narrow rings of Uranus, look down on its [pole](https://vincere-mori.github.io/stellar-cartography/#uranus/pole).
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#mercury/full"><img src="docs/mercury.jpg" alt="Mercury" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#uranus/full"><img src="docs/uranus.jpg" alt="Uranus and its rings" width="49%"></a>
+</p>
 
 Look for the central peak in the Moon’s [Tycho crater](https://vincere-mori.github.io/stellar-cartography/#moon/tycho), then follow the cliffs along [Valles Marineris](https://vincere-mori.github.io/stellar-cartography/#mars/valleys) on Mars.
 
@@ -59,7 +80,7 @@ Choose a view below the name, then copy the URL to share that angle. Search **К
 
 ## A course of your own
 
-Use the plus sign beside an object in the catalog to add a stop. The route menu also has a six-stop tour of the Solar System from the Sun to Neptune.
+Use the plus sign beside an object in the catalog to add a stop. The route menu also has a ten-stop tour of the Solar System from the Sun to Neptune.
 
 **Shift + click** adds a stop. On a phone, select a marker and tap **В маршрут**. Open **Маршрут** to reorder the stops and choose **В путь** to depart. An empty route also offers a five-stop trip from the Sun to the galactic centre.
 
@@ -75,7 +96,14 @@ Press **Enter** after arrival to move to the next stop. Cancelling a flight keep
 | Enter / Esc | Fly or skip / cancel or return |
 | / | Search the catalog |
 | 0 / H | Reset camera / hide controls |
+| A | Pause or resume the animation |
 | P | Save a PNG from orbit |
+
+All 16 objects are animated on an accelerated timescale. Press A to freeze the scene while keeping control of the camera.
+
+Earth uses the August 2004 [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) composite and a [cloud map](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) from NASA / GSFC (Reto Stöckli). City lights come from the 2016 [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) composite (NASA Earth Observatory, Joshua Stevens, Suomi NPP / VIIRS). Cloud motion is simulated.
+
+Mercury uses imagery from [MESSENGER](https://science.nasa.gov/photojournal/enhanced-color-mercury-map/) (NASA / Johns Hopkins APL / Carnegie Institution of Washington). The surface of Venus uses radar data from [Magellan](https://astrogeology.usgs.gov/search/map/venus_magellan_global_c3_mdir_synthetic_color_mosaic_4641m) (NASA / USGS).
 
 The Moon uses LROC colour and LOLA elevation data from [NASA / GSFC, CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) (Ernie Wright). Mars uses the [USGS, Viking MDIM 2.1](https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m) mosaic. Jupiter and Neptune have procedural cloud bands. Their storms are illustrative.
 
@@ -107,6 +135,12 @@ The finished maps and thumbnails are included. To rebuild them, put the three so
 ```bash
 python scripts/terrain.py path/to/maps
 python scripts/clouds.py
+```
+
+For [Earth](src/earth.js), Mercury and Venus, save these files in the same folder - [world.topo.bathy.200408.3x5400x2700.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/august/world.topo.bathy.200408.3x5400x2700.jpg), [cloud_combined_2048.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/cloud_combined_2048.jpg), [BlackMarble_2016_3km_gray.jpg](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_3km_gray.jpg), [PIA17386.jpg](https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia17/pia17386/PIA17386.jpg), [Venus_Magellan_C3-MDIR_Colorized_Global_Mosaic_4641m.tif](https://planetarymaps.usgs.gov/mosaic/Venus_Magellan_C3-MDIR_Colorized_Global_Mosaic_4641m.tif).
+
+```bash
+python scripts/planets.py path/to/maps
 ```
 
 Tests use Node.js 22 or newer.

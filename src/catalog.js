@@ -12,11 +12,11 @@ export const objects = [
     distance: "1 а.е.",
     distanceLabel: "От Земли",
     sector: "Солнечная система",
-    position: [17, 0.3, 18],
+    position: [19, 0.3, 19],
     description:
       "Свет от Солнца доходит до Земли за восемь минут. На поверхности видны гранулы и тёмные пятна.",
     highlight:
-      "Гранулы на поверхности и светящуюся корону. Потоки плазмы постоянно меняют рисунок звезды.",
+      "Сильное магнитное поле мешает горячей плазме подниматься к поверхности. В этих местах фотосфера холоднее, поэтому пятна выглядят тёмными. Вокруг тени каждого пятна видна волокнистая полутень.",
     facts: [
       ["Диаметр", "1,4 млн км"],
       ["Возраст", "4,6 млрд лет"],
@@ -36,7 +36,7 @@ export const objects = [
     distance: "9,5 а.е.",
     distanceLabel: "От Солнца, в среднем",
     sector: "Солнечная система",
-    position: [31, 1.5, -3],
+    position: [31, 1.5, 5],
     description:
       "Мир из водорода и гелия, окружённый тысячами колец. Они состоят из частиц льда и камня, от пылинок до огромных глыб.",
     highlight:
@@ -60,7 +60,7 @@ export const objects = [
     distance: "4,2 св. года",
     distanceLabel: "От Земли",
     sector: "Окрестности Солнца",
-    position: [0, 0.7, 20],
+    position: [1, 0.7, 24],
     description:
       "Ближайшая к Солнцу звезда. Небольшой красный карлик, рядом с которым обнаружена планета Проксима b.",
     highlight:
@@ -84,7 +84,7 @@ export const objects = [
     distance: "445 св. лет",
     distanceLabel: "От Земли",
     sector: "Созвездие Тельца",
-    position: [17, 2.6, -25],
+    position: [19, 2.6, -26],
     description:
       "Россыпь молодых звёзд в голубой дымке. В скоплении больше тысячи звёзд, но самые яркие знакомы нам как Семь Сестёр.",
     highlight:
@@ -108,7 +108,7 @@ export const objects = [
     distance: "1 500 св. лет",
     distanceLabel: "От Земли",
     sector: "Созвездие Ориона",
-    position: [-19, 1.4, 16],
+    position: [-18, 1.4, 21],
     description:
       "Под поясом Ориона видна светлая дымка. В этом облаке газа и пыли формируются звёзды и планеты.",
     highlight:
@@ -132,7 +132,7 @@ export const objects = [
     distance: "6 500 св. лет",
     distanceLabel: "От Земли",
     sector: "Созвездие Тельца",
-    position: [-32, 0.8, -6],
+    position: [-32, 0.8, -10],
     description:
       "В 1054 году на Земле заметили вспышку сверхновой. Теперь на её месте видны нити газа, а в центре туманности вращается пульсар.",
     highlight:
@@ -156,7 +156,7 @@ export const objects = [
     distance: "7 000 св. лет",
     distanceLabel: "От Земли",
     sector: "Созвездие Змеи",
-    position: [-17, 3, -23],
+    position: [-20, 3, -24],
     description:
       "Свет молодых звёзд разрушает Столпы Творения. Внутри этих плотных облаков газа и пыли продолжают рождаться звёзды.",
     highlight:
@@ -253,7 +253,7 @@ export const objects = [
     distance: "5,2 а.е.",
     distanceLabel: "От Солнца, в среднем",
     sector: "Солнечная система",
-    position: [1, 0.7, 10],
+    position: [8, 0.7, 10],
     description:
       "В соседних поясах облака движутся в разные стороны. На границах струй возникают вихри, некоторые живут столетиями.",
     highlight:
@@ -277,7 +277,7 @@ export const objects = [
     distance: "30 а.е.",
     distanceLabel: "От Солнца, в среднем",
     sector: "Солнечная система",
-    position: [0, 1.4, -30],
+    position: [0, 1.4, -32],
     description:
       "В 1989 году «Вояджер-2» увидел на Нептуне Большое Тёмное Пятно. Позднее этот вихрь исчез. В атласе показан его возможный облик.",
     highlight:
@@ -291,9 +291,116 @@ export const objects = [
     model: "neptune",
     radius: 9.8,
   },
+  {
+    id: "mercury",
+    name: "Меркурий",
+    alias: "Mercury / Sol I",
+    type: "Каменистая планета",
+    category: "planet",
+    color: "#c1ada0",
+    distance: "0,4 а.е.",
+    distanceLabel: "От Солнца, в среднем",
+    sector: "Солнечная система",
+    position: [0, 1.1, -15],
+    description:
+      "Меркурий облетает Солнце за 88 земных суток. Один оборот вокруг собственной оси занимает почти два месяца.",
+    highlight:
+      "В северном полушарии выделяется светлая равнина Жары. Цвета мозаики MESSENGER усилены, чтобы показать различия в составе пород.",
+    facts: [
+      ["Радиус", "2 440 км"],
+      ["Оборот вокруг оси", "59 земных суток"],
+      ["Год", "88 земных суток"],
+    ],
+    source: "https://science.nasa.gov/mercury/facts/",
+    model: "mercury",
+    radius: 9.9,
+  },
+  {
+    id: "venus",
+    name: "Венера",
+    alias: "Venus / Sol II",
+    type: "Каменистая планета",
+    category: "planet",
+    color: "#ffdfa0",
+    distance: "0,72 а.е.",
+    distanceLabel: "От Солнца, в среднем",
+    sector: "Солнечная система",
+    position: [-31, 1.3, 8],
+    description:
+      "Плотные облака серной кислоты скрывают поверхность Венеры. Чтобы увидеть сквозь них горы и равнины, станция «Магеллан» использовала радар.",
+    highlight:
+      "Выберите «Радар». Охристый цвет рельефа условный, яркость зависит от того, как поверхность отражает радиоволны.",
+    facts: [
+      ["Диаметр по экватору", "12 104 км"],
+      ["Оборот вокруг оси", "243 земных суток"],
+      ["Год", "225 земных суток"],
+    ],
+    source: "https://science.nasa.gov/venus/facts/",
+    model: "venus",
+    radius: 9.7,
+  },
+  {
+    id: "earth",
+    name: "Земля",
+    alias: "Earth / Terra / Sol III",
+    type: "Каменистая планета",
+    category: "planet",
+    color: "#82caed",
+    distance: "1 а.е.",
+    distanceLabel: "От Солнца, в среднем",
+    sector: "Солнечная система",
+    position: [-9, 1.4, 10],
+    description:
+      "Из космоса ночью хорошо видны очертания городов. Вдоль Нила огни вытягиваются в тонкую линию и расходятся веером в дельте.",
+    highlight:
+      "В ракурсе «Ночь» найдите Италию и долину Нила. В ракурсе «Горизонт» видно, как рассеивается свет в атмосфере. Ночные огни взяты из мозаики NASA за 2016 год.",
+    facts: [
+      ["Диаметр по экватору", "12 756 км"],
+      ["Оборот вокруг оси", "23,9 часа"],
+      ["Год", "365,25 суток"],
+    ],
+    source: "https://science.nasa.gov/earth/facts/",
+    model: "earth",
+    radius: 8.8,
+  },
+  {
+    id: "uranus",
+    name: "Уран",
+    alias: "Uranus / Sol VII",
+    type: "Ледяной гигант",
+    category: "planet",
+    color: "#99d9da",
+    distance: "19 а.е.",
+    distanceLabel: "От Солнца, в среднем",
+    sector: "Солнечная система",
+    position: [31, 1.3, -12],
+    description:
+      "Ось Урана наклонена так сильно, что планета вращается почти лёжа. Возле полюсов лето и зима длятся десятилетиями.",
+    highlight:
+      "Тонкие тёмные кольца лежат в плоскости экватора. С полюса хорошо видны промежутки между ними и светлая полярная шапка облаков.",
+    facts: [
+      ["Диаметр по экватору", "51 118 км"],
+      ["Год", "84 земных года"],
+      ["Колец", "13"],
+    ],
+    source: "https://science.nasa.gov/uranus/facts/",
+    model: "uranus",
+    radius: 15.5,
+  },
 ];
 
-export const solarRoute = ["sun", "moon", "mars", "jupiter", "saturn", "neptune"];
+export const solarRoute = [
+  "sun",
+  "mercury",
+  "venus",
+  "earth",
+  "moon",
+  "mars",
+  "jupiter",
+  "saturn",
+  "uranus",
+  "neptune",
+];
 export const atlasOrder = [...solarRoute, "proxima", "pleiades", "orion", "crab", "eagle", "sgr-a"];
 export const discoveryRoute = ["sun", "saturn", "orion", "crab", "sgr-a"];
 export const getObject = (id) => objects.find((object) => object.id === id);

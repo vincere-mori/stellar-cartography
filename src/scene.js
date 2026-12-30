@@ -1,3 +1,4 @@
+import { animateModel } from "./motion.js";
 import * as THREE from "three";
 import { transitLayer, journey, advanceFlight } from "./transit.js";
 import { OrbitControls } from "../vendor/OrbitControls.js";
@@ -35,7 +36,9 @@ export class SpaceScene {
     this.quality = "auto";
     this.nextIdleFrame = 0;
     this.dragging = false;
-    this.detailView = false;
+    this.view = "full";
+    this.bodyTime = 0;
+    this.still = this.reducedMotion;
     this.autoRotate = false;
     this.mapSpin = !this.reducedMotion;
     this.hasHover = matchMedia("(hover: hover)");
@@ -138,6 +141,8 @@ export class SpaceScene {
     this.motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
     this.motionHandler = (event) => {
       this.reducedMotion = event.matches;
+      this.still = event.matches;
+      this.callbacks.onStill(this.still);
       this.controls.enableDamping = !event.matches;
       if (event.matches) {
         this.mapSpin = false;
@@ -248,7 +253,7 @@ export class SpaceScene {
   inspect(view) {
     if (this.mode !== "orbit") return;
     if (!view) return this.resetView();
-    this.detailView = true;
+    this.view = view[0];
     const [, , position, target = [0, 0, 0]] = view;
     const orientation = this.objectGroup.quaternion;
     const eye = new THREE.Vector3(...position).applyQuaternion(orientation);
@@ -282,7 +287,7 @@ export class SpaceScene {
   }
 
   resetView() {
-    this.detailView = false;
+    this.view = "full";
     this.motion = null;
     if (this.mode === "orbit") this.controls.minDistance = this.nearest;
     this.controls.target.set(0, 0, 0);
@@ -341,6 +346,17 @@ export class SpaceScene {
   warm(object) {
     let entry = this.models.get(object.id);
     if (entry) return entry;
+    // в памяти остаются две последние планеты с крупными текстурами
+    if (object.category === "planet" || object.category === "moon") {
+      const maps = [...this.models].filter(([, item]) => item.model.userData.ready);
+      for (const [id, item] of maps) {
+        if (maps.length < 2) break;
+        if (item.model === this.objectGroup || !item.ready) continue;
+        this.models.delete(id);
+        disposeGroup(item.model);
+        break;
+      }
+    }
     const model = makeObject(object);
     const blackHole = object.model === "blackhole";
     entry = { model, ready: false };
@@ -351,13 +367,15 @@ export class SpaceScene {
     entry.done = Promise.all([task, model.userData.ready])
       .then(() => {
         if (this.disposed) return;
+        const textures = new Set();
         model.traverse((child) => {
           const material = child.material;
-          if (material?.map) this.renderer.initTexture(material.map);
+          if (material?.map) textures.add(material.map);
           for (const uniform of Object.values(material?.uniforms || {})) {
-            if (uniform.value?.isTexture) this.renderer.initTexture(uniform.value);
+            if (uniform.value?.isTexture) textures.add(uniform.value);
           }
         });
+        for (const texture of textures) this.renderer.initTexture(texture);
         entry.ready = true;
       })
       .catch((error) => {
@@ -467,6 +485,8 @@ export class SpaceScene {
     this.scene.background = new THREE.Color(0x030710);
     this.activeObject = object;
     this.objectGroup = this.warm(object).model;
+    this.view = "full";
+    animateModel(this.objectGroup, this.bodyTime, 0, this.view, true);
     this.scene.add(this.objectGroup);
     this.galaxy.visible = false;
     this.controls.target.set(0, 0, 0);
@@ -487,7 +507,17 @@ export class SpaceScene {
 
   finishFlight(preview = false) {
     if (!this.flight) return;
-    const object = this.flight.object;
+    const flight = this.flight;
+    if (!preview && !flight.entry.ready && flight.entry.model.userData.ready) {
+      if (!flight.skipping) {
+        flight.skipping = true;
+        flight.entry.done.then(() => {
+          if (this.flight === flight) this.finishFlight();
+        });
+      }
+      return;
+    }
+    const object = flight.object;
     if (!this.flight.prepared) this.prepareOrbit(object);
     this.flight = null;
     this.mode = "orbit";
@@ -551,7 +581,7 @@ export class SpaceScene {
   renderObject() {
     if (this.activeObject?.model === "blackhole") {
       this.camera.updateMatrixWorld();
-      this.blackHoleMaterial.uniforms.uTime.value = this.time;
+      this.blackHoleMaterial.uniforms.uTime.value = this.bodyTime;
       this.renderer.render(this.blackHoleScene, this.blackHoleCamera);
     } else this.renderer.render(this.scene, this.camera);
   }
@@ -590,12 +620,11 @@ export class SpaceScene {
         });
       }
     }
-    if (this.objectGroup)
-      this.objectGroup.traverse((child) => {
-        if (child.material?.uniforms?.uTime) child.material.uniforms.uTime.value = this.time;
-        if (child.userData.spin && !this.reducedMotion && !this.detailView)
-          child.rotation.y += child.userData.spin * dt;
-      });
+    if (this.objectGroup) {
+      const step = this.still ? 0 : elapsed;
+      this.bodyTime += step;
+      animateModel(this.objectGroup, this.bodyTime, step, this.view, this.still || this.paused);
+    }
     if (this.flight) return this.travel(frameSeconds);
     if (this.motion) this.advance(elapsed);
     this.controls.update(dt);
@@ -605,9 +634,11 @@ export class SpaceScene {
           ? 5.5
           : this.activeObject.model === "saturn"
             ? 2.19
-            : this.activeObject.category === "star" && this.activeObject.id !== "pleiades"
+            : this.activeObject.category === "planet"
               ? 2.76
-              : 0;
+              : this.activeObject.category === "star" && this.activeObject.id !== "pleiades"
+                ? 2.76
+                : 0;
       if (this.camera.position.length() < min) {
         this.camera.position.setLength(min);
         this.camera.lookAt(this.controls.target);

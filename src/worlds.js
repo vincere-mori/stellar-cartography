@@ -1,13 +1,16 @@
 import * as THREE from "three";
 
 const colors = {
+  mercury: [0, 0, 0],
+  venus: [1, 0.87, 0.6],
+  uranus: [0.54, 0.91, 0.98],
   moon: [0, 0, 0],
   mars: [0.86, 0.42, 0.23],
   jupiter: [0.9, 0.72, 0.51],
   neptune: [0.34, 0.71, 1],
 };
 
-const vertexShader = `
+export const vertexShader = `
   varying vec3 vPoint;
   varying vec3 vLocal;
   varying vec2 vTex;
@@ -26,6 +29,11 @@ const fragmentShader = `
   uniform mat4 modelMatrix;
   uniform sampler2D albedo;
   uniform float uTime;
+  uniform float uPhase;
+  #ifdef VENUS
+    uniform sampler2D radar;
+    uniform float uRadar;
+  #endif
   uniform vec3 haze;
   uniform bool loaded;
   #ifdef MOON
@@ -56,8 +64,17 @@ const fragmentShader = `
   void main(){
     vec3 n=normalize(vLocal);
     vec3 view=normalize(cameraPosition-vPoint);
-    vec3 sun=normalize(vec3(-.62,.32,.84));
-    vec2 uv=vTex+vec2(.25,0.);
+    vec3 sun=normalize(vec3(-.62+.099*sin(uTime*.12),.32,.84));
+    vec2 uv=vTex+vec2(.25-uPhase/6.283185,0.);
+    #ifdef MERCURY
+      uv.x-=.054;
+    #elif defined(VENUS)
+      float stream=.006*sin(n.y*17.+uTime*.16)+.004*cos(31.*n.y-uTime*.29);
+      uv.x+=stream*(1.-uRadar);
+    #elif defined(URANUS)
+      uv.x+=.006*cos(n.y*42.+uTime*.49);
+      uv.y+=.00086*sin(n.y*21.+n.x*6.-uTime*.25);
+    #endif
     #ifdef MARS
       uv.x-=.225;
     #endif
@@ -68,6 +85,9 @@ const fragmentShader = `
       uv.y+=.00038*sin(longitude*11.+flow*3.+.29*uTime);
     #endif
     vec3 base=loaded?texture2D(albedo,uv).rgb:vec3(.54);
+    #ifdef VENUS
+      if(loaded)base=mix(base,texture2D(radar,uv).rgb,uRadar);
+    #endif
     float zoom = smoothstep(.3, .92, 1.-length(cameraPosition-vPoint)*.25);
     vec3 surface=n;
     if(zoom>0.){
@@ -112,8 +132,11 @@ const fragmentShader = `
     float ndv=clamp(dot(facing,view),0.,1.);
     float light=dot(facing,sun);
     float diffuse=max(0.,dot(bump,sun));
-    #ifdef MOON
+    #if defined(MOON) || defined(MERCURY)
       float k=pow(diffuse,.59)*smoothstep(-.065,.04,light);
+      #ifdef MERCURY
+        base=pow(base,vec3(.87,.9,.93));
+      #endif
       vec3 color=base*(.033+k*.99);
     #else
       vec3 color=base*(.03+1.08*pow(diffuse,.58));
@@ -124,7 +147,7 @@ const fragmentShader = `
   }`;
 
 // карты загружаются только при выборе объекта
-async function surfaceMap(name) {
+export async function surfaceMap(name) {
   const url = new URL("../assets/" + name + ".webp", import.meta.url);
   const map = await new THREE.TextureLoader().loadAsync(url.href);
   map.wrapS = THREE.RepeatWrapping;
@@ -134,14 +157,20 @@ async function surfaceMap(name) {
 
 export function makeWorld(name) {
   const group = new THREE.Group();
-  const scale = name === "jupiter" ? 0.935 : name === "neptune" ? 0.983 : 1;
+  const scale =
+    name === "uranus" ? 0.977 : name === "jupiter" ? 0.935 : name === "neptune" ? 0.983 : 1;
   const uniforms = {
     uTime: { value: 0 },
+    uPhase: { value: 0 },
     albedo: { value: null },
     slope: { value: null },
     loaded: { value: false },
     haze: { value: new THREE.Vector3(...colors[name]) },
   };
+  if (name === "venus") {
+    uniforms.radar = { value: null };
+    uniforms.uRadar = { value: 0 };
+  }
   const material = new THREE.ShaderMaterial({
     defines: { [name.toUpperCase()]: 1 },
     uniforms,
@@ -152,15 +181,71 @@ export function makeWorld(name) {
   const globe = new THREE.Mesh(geometry, material);
   globe.scale.y = scale;
   group.rotation.x = -0.28;
-  group.rotation.z = { moon: 0.09, mars: -0.26, jupiter: -0.056, neptune: -0.39 }[name];
+  group.rotation.z = {
+    mercury: 0.02,
+    venus: 0.05,
+    uranus: 1.706,
+    moon: 0.09,
+    mars: -0.26,
+    jupiter: -0.056,
+    neptune: -0.39,
+  }[name];
   group.add(globe);
+  group.userData.spinRate = {
+    moon: 0.011,
+    mars: 0.024,
+    mercury: 0.016,
+    venus: -0.037,
+    jupiter: 0.046,
+    neptune: 0.029,
+    uranus: 0.031,
+  }[name];
+  if (name === "uranus") {
+    group.rotation.set(0.07, 0.37, 1.706);
+    uranianRings(group, uniforms);
+  }
   group.userData.ready = Promise.all([
     surfaceMap(name + "-map"),
     name === "moon" ? surfaceMap("moon-normal") : null,
-  ]).then(([color, slope]) => {
+    name === "venus" ? surfaceMap("venus-radar") : null,
+  ]).then(([color, slope, radar]) => {
+    if (radar) uniforms.radar.value = radar;
     uniforms.albedo.value = color;
     uniforms.slope.value = slope;
     uniforms.loaded.value = true;
   });
   return group;
+}
+
+function uranianRings(group, uniforms) {
+  const bands = [1.49, 1.63, 1.65, 1.67, 1.75, 1.79, 1.85, 1.87, 1.9, 1.96, 2.01, 2.65, 3.82];
+  const ringMaterial = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fragmentShader: `
+      varying vec3 vPoint,vLocal;
+      uniform float uTime;
+      void main(){
+        vec3 sun=normalize(vec3(-.62,.32,.84));
+        float shadow=length(vPoint-sun*min(0.,dot(vPoint,sun)));
+        float radius=length(vPoint)/2.45;
+        float a=atan(vLocal.y,vLocal.x);
+        float dust=.73+.14*cos(a*9.-uTime*.29)+.12*sin(474.*radius+a);
+        vec3 tint=radius<2.2 ? vec3(.78,.83,.8) : (radius>3.?vec3(.39,.56,.77):vec3(.74,.47,.33));
+        float brightness=radius>2.1 ? .16 : (radius>1.99 ? .8 : .42);
+        gl_FragColor=vec4(tint,brightness*dust*smoothstep(2.41,2.54,shadow));
+      }`,
+  });
+  for (const r of bands) {
+    const width = r > 2.1 ? 0.065 : r > 1.99 ? 0.019 : 0.009;
+    const band = new THREE.Mesh(
+      new THREE.RingGeometry(2.45 * r, 2.45 * (r + width), 384),
+      ringMaterial,
+    );
+    band.rotation.x = -Math.PI / 2;
+    group.add(band);
+  }
 }

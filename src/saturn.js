@@ -83,7 +83,7 @@ function weather(noise) {
       vec3 p=normalize(vP);
       vec3 n=normalize(p/vec3(1.,.9,1.));
       vec3 view=normalize(eye*vec3(1.,.9,1.));
-      float t=uTime*.014;
+      float t=uTime*.031;
       float lng=atan(p.x,p.z)+t;
       float latitude=asin(p.y);
       vec2 flow=vec2(lng,latitude);
@@ -156,7 +156,10 @@ const ringFragment = `${lighting}
     float alpha=1.-exp(-profile.x/max(abs(view.y),.036));
     vec3 ice=mix(vec3(.96,.91,.82),vec3(.72,.596,.47),profile.z);
     float lit=view.y>=0. ? .98 : .29+.65*exp(-profile.x*2.4);
-    float grain=fract(sin(dot(floor(p.xz*3100.),vec2(24.79,61.21)))*24873.11);
+    float turn=uTime*.081*pow(3./length(p),1.5);
+    float azimuth=atan(p.z,p.x)-turn;
+    float grain=sin(194.*azimuth+length(p)*60.)*.25+.5;
+    lit*=.98+.023*sin(4.*azimuth+length(p)*13.);
     float fine=(grain-.5)*.19*(1.-smoothstep(.001,.01,fwidth(length(p))));
     vec3 color=ice*(profile.y*.91+.35+fine)*lit*(.085+.915*shadow);
     gl_FragColor=vec4(color,alpha);

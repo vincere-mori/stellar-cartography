@@ -84,7 +84,9 @@ function surface() {
       float pulse=pow(.5+.5*cos(uTime*.64),6.);
       col+=vec3(1.1,.92,.98)*(.21+pulse)*exp(-dot(flare,flare)*161.)*(.32+2.4*fibrils);
     }
-    col*=1.-.95*dark;
+    float umbra=smoothstep(.65,.97,dark);
+    vec3 warmCore=vec3(.28,.093,.032)*(.63+.44*folds+.34*granules);
+    col=mix(col*(1.-.82*dark), warmCore, umbra*(1.-uRed));
     col*=.36+.70*pow(mu,.55);
     col+=mix(vec3(.64,.26,.04),vec3(.65,.08,.015),uRed)*pow(1.-mu,5.)*(.57+fibrils);
     gl_FragColor=vec4(col,1.);
@@ -227,6 +229,6 @@ export function makeStar(red, random, glow) {
     prominences(random, red, uniforms),
     glow(red ? "#ee5438" : "#ffab34", 13, 0.49),
   );
-  star.userData.spin = 0.006;
+  star.userData.spin = red ? 0.016 : 0.012;
   return star;
 }

@@ -1,3 +1,4 @@
+import { makeEarth } from "./earth.js";
 import { makeWorld } from "./worlds.js";
 import { makeStar } from "./stars.js";
 import { shapes } from "./glyphs.js";
@@ -72,7 +73,7 @@ export function glow(color, size, opacity = 0.4) {
 
 function dial() {
   const canvas = document.createElement("canvas");
-  canvas.width = 1536;
+  canvas.width = 128 * shapes.length;
   canvas.height = 64;
   const ctx = canvas.getContext("2d");
   ctx.strokeStyle = "#efd79d";
@@ -403,6 +404,7 @@ function makeNebula(type) {
 }
 
 export function makeObject(object) {
+  if (object.id === "earth") return makeEarth();
   if (object.model === "sun" || object.model === "proxima")
     return makeStar(
       object.model === "proxima",
@@ -431,7 +433,7 @@ export function disposeGroup(group) {
   });
   for (const geometry of geometries) geometry.dispose();
   for (const material of materials) material.dispose();
-  for (const texture of textures) texture.dispose();
+  for (const texture of textures) if (!texture.userData.shared) texture.dispose();
 }
 
 export const blackHoleFragment = `

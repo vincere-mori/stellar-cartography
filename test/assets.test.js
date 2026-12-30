@@ -51,7 +51,20 @@ test("map markers and the star field are available offline", async () => {
   for (const name of ["deep.webp", "milky-way.webp"]) await access(resolve(root, "assets", name));
 });
 
-test("all four full resolution globes have local textures", async () => {
-  for (const name of ["moon-map", "moon-normal", "mars-map", "neptune-map", "jupiter-map"])
+test("all full resolution globes have local textures", async () => {
+  for (const name of [
+    "earth-map",
+    "earth-lights",
+    "earth-clouds",
+    "mercury-map",
+    "uranus-map",
+    "venus-map",
+    "venus-radar",
+    "moon-map",
+    "moon-normal",
+    "mars-map",
+    "neptune-map",
+    "jupiter-map",
+  ])
     await access(resolve(root, "assets", name + ".webp"));
 });

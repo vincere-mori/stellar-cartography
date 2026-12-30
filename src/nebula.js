@@ -12,6 +12,7 @@ export function turbulence() {
     data[i] = seed >>> 24;
   }
   const texture = new THREE.Data3DTexture(data, n, n, n);
+  texture.userData.shared = true;
   texture.format = THREE.RGBAFormat;
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.wrapS = texture.wrapT = texture.wrapR = THREE.RepeatWrapping;
@@ -31,7 +32,16 @@ const medium = `
   float fog(float r) {return 1.-smoothstep(.05,1.,r);}
   vec4 sampleGas(vec3 p) {
     // смещение слоёв газа на разных масштабах
-    vec3 a=field(p*.41+uTime*.001);
+    #if defined(PLEIADES)
+      p.xy+=vec2(.14,.06)*sin(uTime*.18+p.z*.68);
+    #elif defined(EAGLE)
+      p.x+=.108*sin(.23*uTime+.8*p.y+.19*p.z);
+    #elif defined(CRAB)
+      p*=1.+.019*sin(uTime*.42);
+    #else
+      p.y+=.14*cos(uTime*.185+p.x*.76);
+    #endif
+    vec3 a=field(p*.41+vec3(.008,-.005,.004)*uTime);
     vec3 b=field(p*1.21+2.4*a);
     vec3 w=p+1.54*a+.55*b;
     vec3 k=field(w*2.6);

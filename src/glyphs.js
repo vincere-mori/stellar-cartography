@@ -11,6 +11,10 @@ export const shapes = [
   "M12 2V31M2 6L8 14L2 21L12 25L22 21L16 14L22 6M8 14H16M6 4L12 8L18 4",
   "M2 20L12 2L22 20L12 15ZM12 7V12M3 24L12 20L21 24M12 22V30",
   "M1 8L12 2L23 8M1 15L12 9L23 15M3 20L12 30L21 20M12 14V26M7 18H17",
+  "M3 3Q12 17 21 3M5 15a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 22V31M7 26H17",
+  "M12 1L20 11L12 21L4 11ZM7 11L12 5L17 11L12 17ZM12 21V31M6 26H18",
+  "M1 16a11 11 0 1 0 22 0a11 11 0 1 0-22 0M12 1V31M1 16H23M12 5Q1 16 12 27Q23 16 12 5",
+  "M12 3V23M4 6V18L1 21M20 6V18L23 21M4 12H20M8 26a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
 ];
 
 export function glyph(index) {
@@ -39,7 +43,7 @@ export function inscription(node) {
     "rim",
     `<circle r="186"/><circle r="182"/><circle r="152"/><circle r="148"/>
     ${repeat(180, (i) => `<path transform="rotate(${2 * i})" d="M0 -187v-${i % 15 ? (i % 5 ? 3 : 8) : 15}"/>`)}
-    ${repeat(24, (i) => `<path stroke-width="1.9" transform="rotate(${i * 15}) translate(-8 -177) scale(.66)" d="${shapes[i % 12]}"/>`)}`,
+    ${repeat(24, (i) => `<path stroke-width="1.9" transform="rotate(${i * 15}) translate(-8 -177) scale(.66)" d="${shapes[i % shapes.length]}"/>`)}`,
   );
   const wheel = dial(
     "wheel",

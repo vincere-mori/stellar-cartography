@@ -420,7 +420,7 @@ nav b {
   opacity: 1;
 }
 body:not([data-mode="map"]) #labels,
-body:not([data-mode="orbit"]) #snapshot,
+body:not([data-mode="orbit"]) :is(#snapshot, #motion),
 body[data-mode="flight"] :is(footer, .tools),
 .cinematic :is(header, footer, #labels, .hud) {
   display: none;

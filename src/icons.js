@@ -1,4 +1,6 @@
 const paths = {
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="2.4"/>',
+  play: '<path d="M7 4l12 8-12 8z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
   camera: '<path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/>',
   jump: '<path stroke-width="3" d="m4 5 7 7-7 7m9-14 7 7-7 7"/>',

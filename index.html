@@ -11,30 +11,34 @@
     <title>Stellar Cartography</title>
     <link rel="preload" as="image" href="./assets/milky-way.webp" />
     <link rel="preload" as="image" href="./assets/deep.webp" />
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=dial6" />
-    <link rel="stylesheet" href="./style.css?v=dial6" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=earth2" />
+    <link rel="stylesheet" href="./style.css?v=earth2" />
     <script type="importmap">
       {
         "imports": {
-          "./src/worlds.js": "./src/worlds.js?v=dial6",
-          "./src/catalog.js": "./src/catalog.js?v=dial6",
-          "./src/glyphs.js": "./src/glyphs.js?v=dial6",
-          "./src/saturn.js": "./src/saturn.js?v=dial6",
-          "./src/views.js": "./src/views.js?v=dial6",
+          "./src/icons.js": "./src/icons.js?v=earth2",
+          "./src/stars.js": "./src/stars.js?v=earth2",
+          "./src/earth.js": "./src/earth.js?v=earth2",
+          "./src/motion.js": "./src/motion.js?v=earth2",
+          "./src/worlds.js": "./src/worlds.js?v=earth2",
+          "./src/catalog.js": "./src/catalog.js?v=earth2",
+          "./src/glyphs.js": "./src/glyphs.js?v=earth2",
+          "./src/saturn.js": "./src/saturn.js?v=earth2",
+          "./src/views.js": "./src/views.js?v=earth2",
           "three": "./vendor/three.module.js",
-          "./src/intro.js": "./src/intro.js?v=dial6",
-          "./src/state.js": "./src/state.js?v=dial6",
-          "./src/scene.js": "./src/scene.js?v=dial6",
-          "./src/models.js": "./src/models.js?v=dial6",
-          "./src/transit.js": "./src/transit.js?v=dial6",
-          "./src/nebula.js": "./src/nebula.js?v=dial6"
+          "./src/intro.js": "./src/intro.js?v=earth2",
+          "./src/state.js": "./src/state.js?v=earth2",
+          "./src/scene.js": "./src/scene.js?v=earth2",
+          "./src/models.js": "./src/models.js?v=earth2",
+          "./src/transit.js": "./src/transit.js?v=earth2",
+          "./src/nebula.js": "./src/nebula.js?v=earth2"
         }
       }
     </script>
-    <link rel="modulepreload" href="./app.js?v=dial6" />
-    <link rel="modulepreload" href="./src/intro.js?v=dial6" />
-    <link rel="modulepreload" href="./src/glyphs.js?v=dial6" />
-    <link rel="modulepreload" href="./src/scene.js?v=dial6" />
+    <link rel="modulepreload" href="./app.js?v=earth2" />
+    <link rel="modulepreload" href="./src/intro.js?v=earth2" />
+    <link rel="modulepreload" href="./src/glyphs.js?v=earth2" />
+    <link rel="modulepreload" href="./src/scene.js?v=earth2" />
     <link rel="modulepreload" href="./vendor/three.module.js" />
     <link rel="modulepreload" href="./vendor/three.core.js" />
   </head>
@@ -46,7 +50,7 @@
     </dialog>
     <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg?v=dial6" alt="" />
+        <img src="./assets/favicon.svg?v=earth2" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
@@ -106,6 +110,12 @@
           title="Автовращение"
           aria-label="Автовращение"
           aria-pressed="false"
+        ></button>
+        <button
+          id="motion"
+          data-icon="pause"
+          aria-label="Приостановить анимацию"
+          title="Приостановить анимацию"
         ></button>
         <button
           id="snapshot"
@@ -239,6 +249,10 @@
           <dd>H</dd>
         </div>
         <div>
+          <dt>Пауза анимации объекта</dt>
+          <dd>A</dd>
+        </div>
+        <div>
           <dt>Снимок на орбите</dt>
           <dd>P</dd>
         </div>
@@ -262,6 +276,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js?v=dial6"></script>
+    <script type="module" src="./app.js?v=earth2"></script>
   </body>
 </html>

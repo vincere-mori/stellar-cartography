@@ -7,6 +7,22 @@ function globe(slug, title, longitude, latitude, distance) {
 }
 
 export const views = {
+  earth: [
+    globe("day", "День", -6, 20, 5.35),
+    globe("night", "Ночь", 1, 39, 4.5),
+    globe("clouds", "Облака", -43, -31, 3.74),
+    ["dawn", "Горизонт", [-0.67, 0.24, 3.25], [-0.16, 1.64, 1.71]],
+  ],
+  mercury: [
+    globe("caloris", "Равнина Жары", -1, 30, 4.16),
+    globe("craters", "Кратеры", -31, -20, 3.52),
+  ],
+  venus: [globe("clouds", "Облака", -32, 12, 4.8), globe("radar", "Радар", -25, 9, 5.36)],
+  uranus: [
+    globe("pole", "Полюс", 0, 87, 14.6),
+    ["rings", "Кольца", [-5.17, 1.36, 2.9], [-4.12, 0, 0]],
+    globe("belts", "Облака", 15, 37, 4.38),
+  ],
   moon: [
     globe("seas", "Моря", -10, 23, 3.48),
     globe("tycho", "Тихо", -11.4, -43.3, 3.4),

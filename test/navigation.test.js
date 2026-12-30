@@ -89,7 +89,7 @@ test("search combines type filters with Russian names, Latin aliases and catalog
   );
   assert.equal(filterObjects("Saturn", "nebula").length, 0);
   assert.equal(filterObjects("missing").length, 0);
-  assert.equal(filterObjects("").length, 12);
+  assert.equal(filterObjects("").length, 16);
 });
 
 test("journal survives a round-trip and rejects stale, repeated and corrupt data", () => {
@@ -141,6 +141,10 @@ test("every destination has a unique identity, a local model and a primary sourc
         "moon",
         "jupiter",
         "neptune",
+        "earth",
+        "uranus",
+        "venus",
+        "mercury",
       ].includes(object.model),
     );
     assert.ok(new URL(object.source).hostname.endsWith("nasa.gov"));
