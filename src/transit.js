@@ -1,5 +1,11 @@
 import * as THREE from "three";
 
+export function advanceFlight(progress, seconds, ready) {
+  const next = progress + seconds / 3.15;
+  // под звёздным полем можно дождаться шейдеров, не показывая пустую сцену
+  return Math.min(next, ready ? 1 : 0.45);
+}
+
 export function journey(t) {
   const smooth = THREE.MathUtils.smootherstep;
   const departure = Math.min(1, t / 0.43);

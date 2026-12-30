@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { journey } from "../src/transit.js";
+import { advanceFlight, journey } from "../src/transit.js";
 
 test("the first and last frames match the stationary cameras", () => {
   assert.deepEqual(journey(0), { aim: 0, dive: 0, speed: 0, cover: 0, remaining: 1 });
@@ -23,4 +23,22 @@ test("both cameras advance continuously with bounded opacity", () => {
     assert.ok(frame.remaining <= previous.remaining);
     previous = frame;
   }
+});
+
+test("a low frame rate does not stretch the flight", () => {
+  for (const fps of [1, 5, 15, 30, 60, 144]) {
+    let progress = 0;
+    for (let frame = 0; frame < Math.ceil(fps * 3.15) + 1; frame++) {
+      progress = advanceFlight(progress, 1 / fps, true);
+    }
+    assert.equal(progress, 1);
+  }
+  assert.equal(advanceFlight(0, 3.15, true), 1);
+});
+
+test("a slow shader holds the camera under cover until the object is ready", () => {
+  const waiting = advanceFlight(0.22, 4, false);
+  assert.equal(journey(waiting).cover, 1);
+  assert.equal(advanceFlight(waiting, 1, false), waiting);
+  assert.equal(advanceFlight(waiting, 1.8, true), 1);
 });

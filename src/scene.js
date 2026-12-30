@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { transitLayer, journey } from "./transit.js";
+import { transitLayer, journey, advanceFlight } from "./transit.js";
 import { OrbitControls } from "../vendor/OrbitControls.js";
 import {
   makeGalaxy,
@@ -365,17 +365,15 @@ export class SpaceScene {
       this.renderObject();
       return;
     }
-    const dt = Math.min(elapsed, 0.045);
-    flight.elapsed += dt;
-    if (!flight.entry.ready) flight.elapsed = Math.min(flight.elapsed, flight.duration * 0.45);
-    const p = flight.elapsed / flight.duration;
+    const p = advanceFlight(flight.progress, elapsed, flight.entry.ready);
+    flight.progress = p;
     if (p >= 1) {
       this.finishFlight();
       this.renderObject();
       return;
     }
     const { aim, dive, cover, speed, remaining } = journey(p);
-    flight.distance += dt * speed * 2.6;
+    flight.distance += elapsed * speed * 2.6;
     if (p < 0.46) {
       if (flight.fromMap) {
         this.camera.position.lerpVectors(flight.start, flight.destination, 0.89 * dive);
@@ -434,10 +432,10 @@ export class SpaceScene {
         aspect: this.camera.aspect,
       };
     this.motion = null;
+    this.lastFrame = performance.now();
     this.flight = {
       object,
-      elapsed: 0,
-      duration: 3.15,
+      progress: 0,
       distance: 0,
       entry: this.warm(object),
       destination: this.worldPosition(object),
@@ -555,7 +553,8 @@ export class SpaceScene {
       const budget = 1000 / (this.quality === "low" && !this.flight ? 30 : 60);
       this.nextIdleFrame = (now - this.nextIdleFrame >= budget ? now : this.nextIdleFrame) + budget;
     } else this.nextIdleFrame = now;
-    const elapsed = THREE.MathUtils.clamp((now - this.lastFrame) / 1000, 0, 0.25);
+    const frameSeconds = Math.max(0, (now - this.lastFrame) / 1000);
+    const elapsed = Math.min(frameSeconds, 0.25);
     const dt = Math.min(elapsed, 0.05);
     this.lastFrame = now;
     if (!this.reducedMotion) this.time += dt;
@@ -587,7 +586,7 @@ export class SpaceScene {
         if (child.userData.spin && !this.reducedMotion && !this.detailView)
           child.rotation.y += child.userData.spin * dt;
       });
-    if (this.flight) return this.travel(elapsed);
+    if (this.flight) return this.travel(frameSeconds);
     if (this.motion) this.advance(elapsed);
     this.controls.update(dt);
     if (this.mode === "orbit" && this.controls.target.lengthSq() > 0) {
