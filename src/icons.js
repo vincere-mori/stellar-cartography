@@ -1,4 +1,6 @@
 const paths = {
+  adjust:
+    '<path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="2.4"/>',
   play: '<path d="M7 4l12 8-12 8z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',

@@ -295,13 +295,14 @@ export class Orrery {
 const relative = new THREE.Vector3();
 const shift = new THREE.Vector3();
 
-export function zoomCameras(t, wide, eye, body, detail, orientation, distance, offset) {
+export function zoomCameras(t, wide, eye, body, detail, orientation, distance, offset, target) {
   const k = smootherstep(t, 0, 1);
   const pos = body.globe.position;
   const view = wide.projectionMatrix.elements;
   const lens = detail.projectionMatrix.elements;
   wide.position.copy(eye);
-  wide.lookAt(0, 0, 0);
+  if (target) wide.lookAt(target);
+  else wide.lookAt(0, 0, 0);
   wide.updateMatrixWorld();
   relative.copy(pos).applyMatrix4(wide.matrixWorldInverse);
   const start = -relative.z;
@@ -342,7 +343,7 @@ export function frameSystem(orrery, camera, width, height) {
   return points;
 }
 
-export function galaxyZoom(t, map, start, target, sun, wide, eye) {
+export function galaxyZoom(t, map, start, target, sun, wide, eye, center) {
   map.position.copy(start);
   map.lookAt(target);
   map.updateMatrixWorld();
@@ -358,8 +359,12 @@ export function galaxyZoom(t, map, start, target, sun, wide, eye) {
   const x = (point.x / depth) * map.projectionMatrix.elements[0] * (1 - pan);
   const y = (point.y / depth) * map.projectionMatrix.elements[5] * (1 - pan);
   const open = smootherstep(t, 0.04, 1);
-  wide.position.copy(eye).multiplyScalar(Math.pow(26, 1 - open));
-  wide.lookAt(0, 0, 0);
+  const factor = Math.pow(26, 1 - open);
+  wide.position.copy(eye).multiplyScalar(factor);
+  if (center) {
+    wide.position.addScaledVector(center, 1 - factor);
+    wide.lookAt(center);
+  } else wide.lookAt(0, 0, 0);
   systemLens(wide);
   wide.projectionMatrix.elements[8] = -x;
   map.projectionMatrix.elements[9] = wide.projectionMatrix.elements[9] * pan;

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { wheelDelta, WheelZoom } from "../src/wheel.js";
+import { placeMoon, planeFor } from "../src/moons.js";
+import { hitBody, wheelDelta, WheelZoom } from "../src/wheel.js";
 import { flybyRoute } from "../src/transit.js";
 import { orbits, Flyby } from "../src/orrery.js";
 import { objects, solarRoute, atlasOrder, mapObjects } from "../src/catalog.js";
@@ -147,5 +148,106 @@ test("frames arriving once a second do not stretch each wheel segment into ten s
       for (let i = 0; i < Math.ceil(1.6 * fps); i++) wheel.step(1 / fps, start, start + 1);
       assert.equal(wheel.value, start + 1);
     }
+  }
+});
+
+test("the pointer picks the closest visible body and ignores empty sky", () => {
+  const points = [
+    { id: "jupiter", x: 80, y: 100, r: 29, visible: true },
+    { id: "europa", x: 104, y: 103, r: 2, visible: true },
+    { id: "io", x: 104, y: 100, r: 5, visible: false },
+    { id: "orion", x: 243, y: 140, visible: true },
+  ];
+  assert.equal(hitBody(points, 104, 100), "europa");
+  assert.equal(hitBody(points, 61, 92), "jupiter");
+  assert.equal(hitBody(points, 230, 140), "orion");
+  assert.equal(hitBody(points, 151, 93), null);
+});
+
+test("empty sky zooms around the pointer without entering the Solar System", () => {
+  const scene = Object.create(SpaceScene.prototype);
+  scene.mode = "map";
+  scene.width = 1280;
+  scene.height = 640;
+  scene.controls = { target: new THREE.Vector3(), minDistance: 38 };
+  const camera = (scene.camera = new THREE.PerspectiveCamera(30, 2, 0.1, 900));
+  camera.position.z = scene.mapDistance();
+  camera.updateMatrixWorld();
+  const point = new THREE.Vector3(
+    0.5,
+    0.25,
+    scene.controls.target.clone().project(camera).z,
+  ).unproject(camera);
+  scene.scroll(0.36, undefined, undefined, 960, 240);
+  for (let i = 0; i < 3; i++) {
+    scene.advanceDolly(0.1);
+    camera.updateMatrixWorld();
+    const screen = point.clone().project(camera);
+    assert.ok(Math.abs(screen.x - 0.5) < 1e-6 && Math.abs(screen.y - 0.25) < 1e-6);
+  }
+  assert.ok(camera.position.z < scene.mapDistance());
+  assert.equal(scene.wheel, null);
+  scene.scroll(-1, undefined, undefined, 960, 240);
+  scene.advanceDolly(0.3);
+  assert.ok(scene.controls.target.length() < 1e-6);
+  assert.equal(camera.position.z, scene.mapDistance());
+});
+
+test("the solar marker stops at the overview until the pointer selects a planet", () => {
+  const scene = Object.create(SpaceScene.prototype);
+  scene.mode = "map";
+  scene.scroll(3, "system");
+  assert.equal(scene.wheel.target, 1);
+  scene.scroll(0.8, "jupiter");
+  assert.equal(scene.wheel.id, "jupiter");
+  assert.equal(scene.wheel.target, 1.8);
+});
+
+test("wheel zoom tracks each moving moon, can reverse halfway and restores the planet", () => {
+  for (const moon of satellites) {
+    const scene = Object.create(SpaceScene.prototype);
+    scene.mode = "orbit";
+    scene.activeObject = objects.find((o) => o.id === moon.parent);
+    scene.nearest = 2.86;
+    scene.camera = new THREE.PerspectiveCamera(44, 1.75, 0.1, 900);
+    scene.camera.position.set(0, 0.3, 1).multiplyScalar(scene.orbitDistance(scene.activeObject));
+    const start = scene.camera.position.clone();
+    scene.controls = { target: new THREE.Vector3(), minDistance: 2.86, update() {} };
+    scene.callbacks = { onScrollStart() {}, onScale() {}, onApproach() {}, onMoonStop() {} };
+    const item = { moon, body: new THREE.Object3D() };
+    const plane = planeFor(moon.parent);
+    placeMoon(moon, item.body, plane, 0);
+    scene.system = {
+      bodies: [item],
+      axis: new THREE.Vector3(0, 1, 0).applyQuaternion(plane),
+      show: true,
+      load() {},
+    };
+    let time = 0;
+    const advance = () => {
+      for (let i = 0; i < 110 && scene.wheel; i++) {
+        time += 1 / 60;
+        placeMoon(moon, item.body, plane, time);
+        scene.advanceWheel(1 / 60);
+        if (scene.flight) scene.moonFrame(scene.flight.progress);
+      }
+    };
+    scene.scroll(0.48, undefined, moon.id);
+    advance();
+    assert.ok(scene.flight.lunar, moon.id);
+    scene.scroll(-0.48);
+    advance();
+    assert.equal(scene.system.focus, null);
+    assert.ok(scene.camera.position.distanceTo(start) < 1e-6, moon.id);
+    scene.scroll(1, undefined, moon.id);
+    advance();
+    assert.equal(scene.system.focus, item);
+    assert.ok(scene.controls.target.distanceTo(item.body.position) < 1e-6, moon.id);
+    assert.equal(scene.wheel, null);
+    scene.scroll(-1);
+    advance();
+    assert.equal(scene.system.focus, null);
+    assert.ok(scene.controls.target.length() < 1e-6, moon.id);
+    assert.ok(scene.camera.position.distanceTo(start) < 1e-6, moon.id);
   }
 });

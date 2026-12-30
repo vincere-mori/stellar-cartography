@@ -23,44 +23,32 @@ export function glyph(index) {
 
 export function inscription(node) {
   if (!node || node.childElementCount) return;
-  const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
-  const marks = shapes.map((d, i) => `<path id="sign${i}" d="${d}"/>`).join("");
-  const rain = repeat(12, (i) => {
-    const x = 12 + 28 * i;
-    const top = (i * 197) % 480;
-    const train = repeat(
-      13,
-      (j) =>
-        `<use href="#sign${(i * 5 + j * 7 + j * j) % 12}" x="${2 * x}" y="${-j * 42}" opacity="${(1 - j / 13) ** 2}" stroke="${!j ? "#e4fff8" : i % 5 ? "#61dec8" : "#e5be80"}"/>`,
-    );
-    return `<g transform="translate(0 ${top}) scale(.5)">${train}<g transform="translate(0 960)">${train}</g></g>`;
-  });
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="336" height="480" fill="none" stroke-width="1.8"><defs>${marks}</defs>${rain}</svg>`;
-  node.style.setProperty("--rain", 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
-  const dial = (className, paths) =>
-    `<svg aria-hidden="true" class="${className}" viewBox="-220 -220 440 440">${paths}</svg>`;
-  const rim = dial(
-    "rim",
-    `<circle r="186"/><circle r="182"/><circle r="152"/><circle r="148"/>
-    ${repeat(180, (i) => `<path transform="rotate(${2 * i})" d="M0 -187v-${i % 15 ? (i % 5 ? 3 : 8) : 15}"/>`)}
-    ${repeat(24, (i) => `<path stroke-width="1.9" transform="rotate(${i * 15}) translate(-8 -177) scale(.66)" d="${shapes[i % shapes.length]}"/>`)}`,
+  const signs = shapes.map(
+    (d, i) =>
+      `<path transform="rotate(${i * 22.5}) translate(-5.4 -139) scale(.45)" stroke-width="1.85" d="${d}"/>`,
   );
-  const wheel = dial(
-    "wheel",
-    `<circle r="110"/><circle r="66"/><circle r="60"/>
-    ${repeat(
-      8,
-      (i) => `<g transform="rotate(${45 * i})">
-       <path d="M0 -146 Q-17 -70 -71 -71 Q-32 -49 0 -8 Q32 -49 71 -71 Q17 -70 0 -146Z"/>
-       <path d="M0 -124 Q-6 -85 -36 -60 L0 -12 36 -60 Q6 -85 0 -124Z M0 -104V-25"/>
-       <circle cy="-146" r="2.5" fill="#f8dca3"/></g>`,
-    )}`,
-  );
-  const stone = dial(
-    "stone",
-    `<path d="M0 -48 L19 0 0 48 -19 0Z M0 -36 L13 0 0 36 -13 0Z" fill="#04151d"/>
-    <path d="M0 -28 L9 0 0 28 -9 0Z" fill="#adffeb" stroke="#effff3"/>`,
-  );
-  node.innerHTML = `<div class="rain"></div><div class="rain distant"></div>
-    <div class="astrolabe">${rim}${wheel}${stone}</div>`;
+  node.innerHTML = `
+    <svg class="rim" viewBox="-160 -160 320 320">
+      <circle r="149" opacity=".42"/>
+      <circle r="145" stroke-dasharray=".8 4.89" stroke-width="3"/>
+      <circle r="120" opacity=".55"/>
+      <circle r="100" opacity=".27"/>
+      ${signs.join("")}
+    </svg>
+    <svg class="ecliptic" viewBox="-160 -160 320 320">
+      <ellipse rx="158" ry="56" transform="rotate(-26)" />
+      <ellipse rx="76" ry="123" transform="rotate(37)" opacity=".44"/>
+      <path d="M-115 -115L115 115M115 -115L-115 115" opacity=".65" stroke-dasharray="1 5"/>
+      <circle cx="142" cy="-69" r="3.6" fill="currentColor"/>
+      <circle cx="-142" cy="69" r="7" fill="#081422"/>
+      <path d="M-142 62a7 7 0 1 1 0 14q8 -7 0 -14" fill="currentColor"/>
+    </svg>
+    <svg class="needle" viewBox="-160 -160 320 320">
+      <circle r="74" stroke-dasharray="111 5.24" transform="rotate(2)"/>
+      <path d="M0 -118L30 0 0 118 -30 0Z M-118 0L0 -30 118 0 0 30Z M-60 -60L60 60M-60 60L60 -60"/>
+      <path d="M0 -118L0 -30 -10 -78ZM0 118L0 30 10 78ZM-118 0H-30L-78 10ZM118 0H30L78 -10Z" fill="currentColor" opacity=".55"/>
+      <circle r="35" fill="#081422"/>
+      <circle r="30" opacity=".6"/>
+      <path fill="#b6f7e5" d="M0 -32Q0 0 24 0Q0 0 0 32Q0 0 -24 0Q0 0 0 -32Z"/>
+    </svg>`;
 }

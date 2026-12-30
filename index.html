@@ -9,41 +9,48 @@
       content="Проложите маршрут по Млечному Пути и рассмотрите планеты, их спутники, звёзды и туманности в 3D."
     />
     <title>Stellar Cartography</title>
+    <link
+      rel="preload"
+      as="font"
+      href="./assets/fonts/cormorant-latin.woff2"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="preload" as="image" href="./assets/milky-way.webp" />
     <link rel="preload" as="image" href="./assets/deep.webp" />
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=wheel5" />
-    <link rel="stylesheet" href="./style.css?v=wheel5" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=quiet3" />
+    <link rel="stylesheet" href="./style.css?v=quiet3" />
     <script type="importmap">
       {
         "imports": {
-          "./src/approach.js": "./src/approach.js?v=wheel5",
-          "./src/satellites.js": "./src/satellites.js?v=wheel5",
-          "./src/moons.js": "./src/moons.js?v=wheel5",
-          "./src/icons.js": "./src/icons.js?v=wheel5",
-          "./src/stars.js": "./src/stars.js?v=wheel5",
-          "./src/earth.js": "./src/earth.js?v=wheel5",
-          "./src/motion.js": "./src/motion.js?v=wheel5",
-          "./src/worlds.js": "./src/worlds.js?v=wheel5",
-          "./src/catalog.js": "./src/catalog.js?v=wheel5",
-          "./src/glyphs.js": "./src/glyphs.js?v=wheel5",
-          "./src/saturn.js": "./src/saturn.js?v=wheel5",
-          "./src/views.js": "./src/views.js?v=wheel5",
+          "./src/approach.js": "./src/approach.js?v=quiet3",
+          "./src/satellites.js": "./src/satellites.js?v=quiet3",
+          "./src/moons.js": "./src/moons.js?v=quiet3",
+          "./src/icons.js": "./src/icons.js?v=quiet3",
+          "./src/stars.js": "./src/stars.js?v=quiet3",
+          "./src/earth.js": "./src/earth.js?v=quiet3",
+          "./src/motion.js": "./src/motion.js?v=quiet3",
+          "./src/worlds.js": "./src/worlds.js?v=quiet3",
+          "./src/catalog.js": "./src/catalog.js?v=quiet3",
+          "./src/glyphs.js": "./src/glyphs.js?v=quiet3",
+          "./src/saturn.js": "./src/saturn.js?v=quiet3",
+          "./src/views.js": "./src/views.js?v=quiet3",
           "three": "./vendor/three.module.js",
-          "./src/intro.js": "./src/intro.js?v=wheel5",
-          "./src/state.js": "./src/state.js?v=wheel5",
-          "./src/orrery.js": "./src/orrery.js?v=wheel5",
-          "./src/wheel.js": "./src/wheel.js?v=wheel5",
-          "./src/scene.js": "./src/scene.js?v=wheel5",
-          "./src/models.js": "./src/models.js?v=wheel5",
-          "./src/transit.js": "./src/transit.js?v=wheel5",
-          "./src/nebula.js": "./src/nebula.js?v=wheel5"
+          "./src/intro.js": "./src/intro.js?v=quiet3",
+          "./src/state.js": "./src/state.js?v=quiet3",
+          "./src/orrery.js": "./src/orrery.js?v=quiet3",
+          "./src/wheel.js": "./src/wheel.js?v=quiet3",
+          "./src/scene.js": "./src/scene.js?v=quiet3",
+          "./src/models.js": "./src/models.js?v=quiet3",
+          "./src/transit.js": "./src/transit.js?v=quiet3",
+          "./src/nebula.js": "./src/nebula.js?v=quiet3"
         }
       }
     </script>
-    <link rel="modulepreload" href="./app.js?v=wheel5" />
-    <link rel="modulepreload" href="./src/intro.js?v=wheel5" />
-    <link rel="modulepreload" href="./src/glyphs.js?v=wheel5" />
-    <link rel="modulepreload" href="./src/scene.js?v=wheel5" />
+    <link rel="modulepreload" href="./app.js?v=quiet3" />
+    <link rel="modulepreload" href="./src/intro.js?v=quiet3" />
+    <link rel="modulepreload" href="./src/glyphs.js?v=quiet3" />
+    <link rel="modulepreload" href="./src/scene.js?v=quiet3" />
     <link rel="modulepreload" href="./vendor/three.module.js" />
     <link rel="modulepreload" href="./vendor/three.core.js" />
   </head>
@@ -54,39 +61,92 @@
       <button id="intro-skip" autofocus>Пропустить</button>
     </dialog>
     <header>
-      <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg?v=wheel5" alt="" />
-        <span>Stellar<small>Cartography</small></span>
+      <button class="brand" aria-label="Stellar Cartography, вернуться к карте" title="К карте">
+        <img src="./assets/favicon.svg?v=quiet3" alt="" />
+        <span>Stellar Cartography</span>
       </button>
       <nav aria-label="Навигация">
-        <button id="map-nav">Карта</button>
-        <button id="system-link">Планеты</button>
-        <button id="catalog-nav"><span data-icon="search"></span>Каталог</button>
-        <button id="route-nav">Маршрут<b id="route-count" hidden></b></button>
-        <button id="journal-nav">Журнал</button>
+        <button id="catalog-nav" title="Каталог" aria-label="Каталог">
+          <span data-icon="search"></span><span>Каталог</span>
+        </button>
+        <button
+          id="flight-menu"
+          popovertarget="destinations"
+          title="Перелёты"
+          aria-label="Перелёты"
+        >
+          <span data-icon="planet"></span><span>Перелёты</span>
+        </button>
+        <button
+          id="tools-menu"
+          popovertarget="instruments"
+          title="Инструменты"
+          aria-label="Инструменты"
+        >
+          <span data-icon="adjust"></span><span>Инструменты</span>
+        </button>
       </nav>
-      <div class="utilities">
+    </header>
+    <section id="destinations" popover aria-label="Перелёты">
+      <div class="panel-head">
+        <button id="map-nav">Млечный Путь</button>
+        <button id="system-link">Солнечная система</button>
         <button
-          id="sound"
-          data-icon="soundOff"
-          title="Звук"
-          aria-label="Включить звук"
-          aria-pressed="false"
-        ></button>
-        <button
-          id="cinema"
-          data-icon="expand"
-          title="Скрыть интерфейс (H)"
-          aria-label="Скрыть интерфейс"
-        ></button>
-        <button
-          id="help-button"
-          data-icon="help"
-          title="Управление и графика"
-          aria-label="Управление и графика"
+          popovertarget="destinations"
+          popovertargetaction="hide"
+          aria-label="Закрыть"
+          data-icon="close"
         ></button>
       </div>
-    </header>
+      <div id="solar-nav" role="group" aria-label="Перелёты по Солнечной системе">
+        <div id="bodies"></div>
+      </div>
+      <div class="travel-links">
+        <button id="route-nav">
+          <span data-icon="route"></span>Маршрут<b id="route-count" hidden></b>
+        </button>
+        <button id="journal-nav"><span data-icon="journal"></span>Журнал</button>
+        <button id="queue">
+          <span data-icon="plus"></span><span id="queue-label">В маршрут</span>
+        </button>
+        <button id="next" hidden>
+          Дальше <span id="next-name"></span><span data-icon="jump"></span>
+        </button>
+      </div>
+    </section>
+    <section id="instruments" popover aria-label="Инструменты">
+      <div class="panel-head">
+        Инструменты
+        <button
+          popovertarget="instruments"
+          popovertargetaction="hide"
+          aria-label="Закрыть"
+          data-icon="close"
+        ></button>
+      </div>
+      <div id="views" role="group" aria-label="Ракурсы объекта"></div>
+      <div id="speeds" role="group" aria-label="Скорость движения планет" hidden>
+        <span>Скорость орбит</span>
+        <button data-rate="1" aria-pressed="true">1x</button>
+        <button data-rate="3" aria-pressed="false">3x</button>
+        <button data-rate="10" aria-pressed="false">10x</button>
+      </div>
+      <div class="tool-list">
+        <button id="zoom-in"><span data-icon="plus"></span>Приблизить<kbd>+</kbd></button>
+        <button id="zoom-out"><span data-icon="minus"></span>Отдалить<kbd>-</kbd></button>
+        <button id="reset-view"><span data-icon="target"></span>Исходный вид<kbd>0</kbd></button>
+        <button id="rotate" aria-pressed="false">
+          <span data-icon="rotate"></span>Автовращение
+        </button>
+        <button id="motion"><span data-icon="pause"></span><span>Пауза</span><kbd>A</kbd></button>
+        <button id="snapshot"><span data-icon="camera"></span>Сохранить снимок<kbd>P</kbd></button>
+      </div>
+      <div class="tool-list">
+        <button id="sound" aria-pressed="false"><span data-icon="soundOff"></span>Звук</button>
+        <button id="cinema"><span data-icon="expand"></span>Скрыть интерфейс<kbd>H</kbd></button>
+        <button id="help-button"><span data-icon="help"></span>Управление и графика</button>
+      </div>
+    </section>
     <main>
       <div id="scene"></div>
       <div id="labels" aria-label="Объекты на карте"></div>
@@ -98,55 +158,9 @@
         aria-label="Объекты Солнечной системы"
         hidden
       ></div>
-      <div id="system-title" class="hud" hidden>
-        <h2>Солнечная система</h2>
-        <div id="speeds" role="group" aria-label="Скорость движения планет">
-          <button data-rate="1" aria-pressed="true">1x</button>
-          <button data-rate="3" aria-pressed="false">3x</button>
-          <button data-rate="10" aria-pressed="false">10x</button>
-        </div>
-      </div>
       <div class="location hud">
         <button id="return-map"><span data-icon="back"></span>К карте</button>
       </div>
-      <button class="hud" id="next" hidden>
-        <span id="next-name"></span><span data-icon="jump"></span>
-      </button>
-      <div class="tools hud" aria-label="Камера">
-        <button
-          id="zoom-in"
-          data-icon="plus"
-          title="Приблизить (+)"
-          aria-label="Приблизить"
-        ></button>
-        <button id="zoom-out" data-icon="minus" title="Отдалить (-)" aria-label="Отдалить"></button>
-        <button
-          id="reset-view"
-          data-icon="target"
-          title="Исходный вид (0)"
-          aria-label="Исходный вид"
-        ></button>
-        <button
-          id="rotate"
-          data-icon="rotate"
-          title="Автовращение"
-          aria-label="Автовращение"
-          aria-pressed="false"
-        ></button>
-        <button
-          id="motion"
-          data-icon="pause"
-          aria-label="Приостановить анимацию"
-          title="Приостановить анимацию"
-        ></button>
-        <button
-          id="snapshot"
-          data-icon="camera"
-          title="Сохранить снимок (P)"
-          aria-label="Сохранить снимок"
-        ></button>
-      </div>
-
       <div id="flight" hidden>
         <span id="flight-sigil" aria-hidden="true"></span>
         <span id="flyby" hidden></span>
@@ -170,60 +184,30 @@
       <div id="toast" role="status"></div>
     </main>
     <footer>
-      <div class="medallion" aria-hidden="true"><img id="portrait" alt="" /></div>
-      <div class="folio">
-        <div class="insignia">
-          <svg class="meridian" viewBox="0 0 420 40" aria-hidden="true">
-            <path d="M4 12 Q106 30 188 28 M232 28 Q314 30 416 12" />
-            <path
-              d="M10 5.7v9M16.25 6.5v3M22.5 7.4v3M28.75 8.2v3M35 9.0v6M41.25 9.8v3M47.5 10.5v3M53.75 11.3v3M60 11.9v9M66.25 12.6v3M72.5 13.2v3M78.75 13.8v3M85 14.4v6M91.25 14.9v3M97.5 15.5v3M103.75 16.0v3M110 16.4v9M116.25 16.9v3M122.5 17.3v3M128.75 17.6v3M135 18.0v6M141.25 18.3v3M147.5 18.6v3M153.75 18.9v3M160 19.1v9M166.25 19.3v3M172.5 19.5v3M178.75 19.6v3M185 19.8v6M235 19.8v6M241.25 19.6v3M247.5 19.5v3M253.75 19.3v3M260 19.1v9M266.25 18.9v3M272.5 18.6v3M278.75 18.3v3M285 18.0v6M291.25 17.6v3M297.5 17.3v3M303.75 16.9v3M310 16.4v9M316.25 16.0v3M322.5 15.5v3M328.75 14.9v3M335 14.4v6M341.25 13.8v3M347.5 13.2v3M353.75 12.6v3M360 11.9v9M366.25 11.3v3M372.5 10.5v3M378.75 9.8v3M385 9.0v6M391.25 8.2v3M397.5 7.4v3M403.75 6.5v3M410 5.7v9"
-            />
-            <path d="M177 28 L182 25 187 28 182 31Z M243 28 L238 25 233 28 238 31Z" /></svg
-          ><i></i><span id="detail-sigil"></span><span id="sector"></span><i></i>
+      <div id="system-title" hidden>
+        <h2>Солнечная система</h2>
+        <button id="back-to-map"><span data-icon="back"></span>Млечный Путь</button>
+      </div>
+      <div class="caption">
+        <div class="name-line">
+          <h2 id="detail-name" aria-live="polite"></h2>
+          <button
+            id="object-info"
+            data-icon="info"
+            aria-label="Об объекте"
+            title="Об объекте"
+          ></button>
         </div>
-        <h2 id="detail-name" aria-live="polite"></h2>
         <div class="distance">
-          <span id="detail-type"></span><i></i><span id="detail-distance"></span>
-          <span id="distance-label"></span>
+          <span id="detail-type"></span
+          ><span><span id="detail-distance"></span> <span id="distance-label"></span></span>
         </div>
-
-        <dl id="readings"></dl>
-        <div class="commands">
-          <button id="overview" hidden>
-            <svg
-              width="21"
-              height="21"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <circle r="2.2" cx="12" cy="12" fill="currentColor" />
-              <ellipse cx="12" cy="12" rx="11" ry="5.3" transform="rotate(-33 12 12)" />
-              <circle cx="20" cy="6" r="1.7" fill="currentColor" /></svg
-            >Вся система
-          </button>
-          <button id="object-info"><span data-icon="info"></span>Об объекте</button>
-          <button id="launch"><span id="launch-label">Открыть</span></button>
-          <button id="queue">
-            <span data-icon="plus"></span><span id="queue-label">В маршрут</span>
-          </button>
-        </div>
-        <div class="hud" id="system-nav" role="group" aria-label="Планета и спутники" hidden></div>
       </div>
-      <div id="views" role="group" aria-label="Ракурсы объекта"></div>
-      <button id="previous-object" class="sibling" aria-keyshortcuts="ArrowLeft">
-        <span data-icon="back"></span><img alt="" /><span class="sibling-name"></span>
+      <button id="launch">
+        <span id="launch-label">Открыть</span><span data-icon="arrow"></span>
       </button>
-      <button id="next-object" class="sibling" aria-keyshortcuts="ArrowRight">
-        <span data-icon="arrow"></span><img alt="" /><span class="sibling-name"></span>
-      </button>
-
-      <div id="solar-nav" role="group" aria-label="Перелёты по Солнечной системе">
-        <div id="bodies"></div>
-      </div>
+      <div id="system-nav" role="group" aria-label="Планета и спутники" hidden></div>
     </footer>
-
     <dialog id="catalog" aria-labelledby="catalog-title">
       <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
       <h2 id="catalog-title">Каталог</h2>
@@ -275,11 +259,12 @@
       <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
       <h2 id="help-title">Управление</h2>
       <p>
-        Двойной щелчок по знаку открывает объект. Выберите ракурс под названием или поверните модель
-        мышью. Крутите колесо вперёд, чтобы увидеть орбиты. Наведите курсор на планету и продолжайте
-        приближение. Прокрутка назад вернёт к карте. На телефоне меняйте масштаб двумя пальцами и
-        выбирайте планету на нижней шкале. Нажмите на спутник рядом с планетой или выберите его в
-        разделе «Спутники». Esc вернёт к планете.
+        Двойной щелчок по метке открывает объект. Выберите ракурс в «Инструментах» или поверните
+        модель мышью. Наведите курсор на объект и крутите колесо вперёд. На пустом месте
+        приближается участок карты под курсором. Чтобы добраться до Европы, по очереди приближайте
+        Солнечную систему, Юпитер и Европу. Если спутник за планетой, наведите курсор на его
+        миниатюру. Крутите назад, чтобы вернуться. На телефоне выбирайте объекты касанием и меняйте
+        масштаб двумя пальцами.
       </p>
       <dl>
         <div>
@@ -304,7 +289,7 @@
         </div>
         <div>
           <dt>От планеты ко всей системе</dt>
-          <dd>Вся система / Esc</dd>
+          <dd>Перелёты / Esc</dd>
         </div>
         <div>
           <dt>Масштаб</dt>
@@ -346,6 +331,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js?v=wheel5"></script>
+    <script type="module" src="./app.js?v=quiet3"></script>
   </body>
 </html>

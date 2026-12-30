@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { startIntro } from "../src/intro.js";
 
-function setup(t, reduced = false) {
+function setup(t, reduced = false, direct = false) {
   let now = 0;
   const timers = new Map();
   let timerId = 0;
@@ -49,7 +49,7 @@ function setup(t, reduced = false) {
   });
   t.mock.method(globalThis, "clearTimeout", (id) => timers.delete(id));
   let reveals = 0;
-  const intro = startIntro(() => reveals++);
+  const intro = startIntro(() => reveals++, direct);
   return {
     intro,
     reveals: () => reveals,
@@ -96,10 +96,10 @@ test("renderer failure dismisses the intro so the error remains accessible", (t)
   assert.equal(view.dialog.open, false);
 });
 
-test("the glyph animation finishes automatically after the map is ready", (t) => {
+test("the compass animation finishes automatically after the map is ready", (t) => {
   const view = setup(t);
   view.intro.ready();
-  view.advance(5400);
+  view.advance(3150);
   assert.equal(view.dialog.open, true);
   view.advance(100);
   assert.equal(view.dialog.open, true);
@@ -110,7 +110,7 @@ test("the glyph animation finishes automatically after the map is ready", (t) =>
 test("the render loop starts once, even when skipping during the fade", (t) => {
   const view = setup(t);
   view.intro.ready();
-  view.advance(5100);
+  view.advance(2900);
   assert.equal(view.reveals(), 0);
   view.advance(400);
   assert.equal(view.reveals(), 1);
@@ -133,4 +133,12 @@ test("cancelling the loader waits for the map before revealing it", (t) => {
   view.intro.ready();
   assert.equal(view.reveals(), 1);
   assert.equal(view.dialog.open, false);
+});
+
+test("direct links open as soon as their model is ready", (t) => {
+  const view = setup(t, false, true);
+  assert.equal(view.dialog.open, true);
+  view.intro.ready();
+  assert.equal(view.dialog.open, false);
+  assert.equal(view.reveals(), 1);
 });

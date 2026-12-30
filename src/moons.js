@@ -265,6 +265,7 @@ export class MoonSystem {
       this.group.add(line, body);
       const button = document.createElement("button");
       button.className = "moon-label";
+      button.dataset.moon = moon.id;
       button.setAttribute("aria-label", moon.name + " крупным планом");
       button.innerHTML = "<span>" + moon.name + "</span>";
       button.hidden = true;
@@ -341,6 +342,7 @@ export class MoonSystem {
   project(camera, width, height, planetRadius) {
     if (!this.show || this.focus) return;
     const visible = [];
+    this.projected = [];
     const ray = new THREE.Vector3();
     const projected = new THREE.Vector3();
     for (const { body, button, moon } of this.bodies) {
@@ -355,13 +357,18 @@ export class MoonSystem {
       const x = (1 + projected.x) * width * 0.5,
         y = (1 - projected.y) * height * 0.5;
       const size = (moon.size * height * camera.projectionMatrix.elements[5]) / (2 * length);
+      this.projected.push({
+        id: moon.id,
+        x,
+        y,
+        r: size,
+        visible: !blocked && projected.z >= -1 && projected.z <= 1,
+      });
       const hide =
         blocked ||
         projected.z > 1 ||
         projected.z < -1 ||
         x < 10 ||
-        (width >= 1000 && x < width * 0.28 && y > 70 && y < height - 100) ||
-        (width > 540 && x > width - 72 && Math.abs(y - height * 0.5) < 160) ||
         x > width - 10 ||
         y < 60 ||
         y > height - 55;

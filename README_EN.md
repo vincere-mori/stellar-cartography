@@ -11,23 +11,23 @@
 
 ## [Solar System](https://vincere-mori.github.io/stellar-cartography/#system)
 
-Scroll up to reveal the orbits. Point at a planet or its name and keep scrolling. Stop anywhere or reverse to return to the Milky Way. A single long scroll from the map takes you to Earth.
+Point at the Solar System and scroll up. Once the orbits appear, scroll over Jupiter, then Europa. You can stop or reverse at any point. Scrolling over empty space zooms in on that part of the chart.
 
 [![Planetary orbits and the asteroid belt](docs/system.jpg)](https://vincere-mori.github.io/stellar-cartography/#system)
 
-Press A to pause or resume. Use 1x, 3x or 10x to change the speed. Sizes, distances and orbital periods are compressed. The overview uses a [single texture atlas](scripts/orbits.py). Selecting a planet loads its detailed model.
+Press A to pause or resume. Open **Инструменты** (Tools) to change the orbital speed or choose a camera view. Sizes, distances and orbital periods are compressed. The overview uses a [single texture atlas](scripts/orbits.py). Selecting a planet loads its detailed model.
 
 ## Between planets
 
-Open [Mercury](https://vincere-mori.github.io/stellar-cartography/#mercury/full) and choose Neptune on the scale below. You’ll pass Venus, Earth, Mars, Jupiter, Saturn and Uranus in orbital order. The path is illustrative. Passing a planet doesn’t count as a stop.
+Open [Mercury](https://vincere-mori.github.io/stellar-cartography/#mercury/full) and choose Neptune in **Перелёты** (Flights). You’ll pass Venus, Earth, Mars, Jupiter, Saturn and Uranus in orbital order. The path is illustrative. Passing a planet doesn’t count as a stop.
 
-On a phone, swipe the scale to find a planet. **Вся система** restores the previous angle, and **Карта** zooms out to the Milky Way.
+On a phone, tap the planet icon and swipe through the list. **Солнечная система** returns to the orbits. **Млечный Путь** opens the galaxy chart.
 
 [![Passing Jupiter on the way to Neptune](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#mercury/full)
 
 ## Moons
 
-Choose Europa in [Jupiter’s orbit](https://vincere-mori.github.io/stellar-cartography/#jupiter/full), then fly to Io. You can rotate the camera and zoom during the flight. When a moon is behind its planet, select its thumbnail or find it in the catalogue. The [orbital view](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons) shows all four moons. Esc takes you back to Jupiter.
+In [Jupiter’s orbit](https://vincere-mori.github.io/stellar-cartography/#jupiter/full), scroll over Europa or its name. If Jupiter blocks your view, scroll over Europa’s thumbnail at the bottom. Open **Инструменты** for a [view of all four orbits](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons). Press Esc to return to Jupiter.
 
 [![The four Galilean moons](docs/orbits.jpg)](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons)
 
@@ -116,16 +116,17 @@ Choose a view below the name, then copy the URL to share that angle. Search **К
 
 ## A course of your own
 
-Use the plus sign beside an object in the catalog to add a stop. The route menu also has a ten-stop tour of the Solar System from the Sun to Neptune.
+Open **Перелёты**, then **Маршрут** (Route). Reorder your stops here or pick the Solar System tour from the Sun to Neptune.
 
-**Shift + click** adds a stop. On a phone, select a marker and tap **В маршрут**. Open **Маршрут** to reorder the stops and choose **В путь** to depart. An empty route also offers a five-stop trip from the Sun to the galactic centre.
+Click the plus sign in the catalog or **Shift + click** a map marker to add a stop. On a phone, select a marker, open **Перелёты** and tap **В маршрут**. Choose **В путь** in the route list to depart.
 
-Press **Enter** after arrival to move to the next stop. Cancelling a flight keeps the stop in the queue. The browser remembers the route and journal.
+Press **Enter** after arrival to move to the next stop. Cancelling a flight keeps the stop in the queue. The browser saves the route and journal. Both are in **Перелёты**.
 
 | Input | Action |
 | --- | --- |
 | Double-click a marker | Fly directly to it |
-| Drag, wheel or pinch | Orbit and zoom |
+| Wheel | Zoom in on the object under the pointer or pull back |
+| Drag / pinch | Orbit / change the zoom level |
 | Left / Right | Select a neighbour on the chart or fly to it from orbit |
 | Enter / Esc | Fly or skip / cancel or return |
 | / | Search the catalog |
@@ -141,7 +142,7 @@ Mercury uses imagery from [MESSENGER](https://science.nasa.gov/photojournal/enha
 
 The Moon uses LROC colour and LOLA elevation data from [NASA / GSFC, CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) (Ernie Wright). Mars uses the [USGS, Viking MDIM 2.1](https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m) mosaic. Jupiter and Neptune have procedural cloud bands. Their storms are illustrative.
 
-Planet distances are measured from the Sun. Other distances are measured from Earth. Positions on the chart, proportions, colours and travel times are illustrative. Open the help menu to replay the falling glyphs.
+Planet distances are measured from the Sun. Other distances are measured from Earth. Positions on the chart, proportions, colours and travel times are illustrative. To replay the compass animation, open **Инструменты**, choose **Управление и графика** and select **Повторить заставку**. Direct links skip the intro.
 
 ## Run locally
 

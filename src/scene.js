@@ -93,6 +93,7 @@ export class SpaceScene {
     this.controls.autoRotateSpeed = 0.3;
     this.controls.addEventListener("start", () => {
       this.wheel = null;
+      this.dolly = null;
       this.dragging = true;
       if (!this.motion?.offset) this.motion = null;
       this.holdUntil = performance.now() + 3500;
@@ -202,6 +203,7 @@ export class SpaceScene {
   }
 
   resize() {
+    this.dolly = null;
     const width = this.container.clientWidth,
       height = this.container.clientHeight;
     if (!width || !height) return;
@@ -216,15 +218,7 @@ export class SpaceScene {
       : this.mode === "system" || this.flight?.zoom
         ? 28
         : 30;
-    if (
-      this.activeObject &&
-      solarRoute.includes(this.activeObject.id) &&
-      width >= 1000 &&
-      window.innerHeight > 540 &&
-      !document.body.classList.contains("cinematic")
-    )
-      this.camera.setViewOffset(width, height, -width * 0.105, 0, width, height);
-    else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
     this.controls.maxDistance =
       this.mode === "map" ? Math.max(160, this.mapDistance() * 1.8) : this.system ? 120 : 65;
     if (this.mode === "system" || this.flight?.zoom || this.flight?.galactic) {
@@ -306,6 +300,7 @@ export class SpaceScene {
     this.controls.autoRotate = value && this.mode === "orbit";
   }
   zoom(multiplier) {
+    this.dolly = null;
     if (!this.motion?.offset) this.motion = null;
     if (this.mode === "flight") return;
     this.holdUntil = performance.now() + 3000;
@@ -330,7 +325,7 @@ export class SpaceScene {
     this.camera.updateProjectionMatrix();
   }
 
-  inspectMoon(id, mode = "full") {
+  inspectMoon(id, mode = "full", manual = false) {
     this.wheel = null;
     const system = this.system;
     if (!system || this.mode !== "orbit") return;
@@ -397,7 +392,7 @@ export class SpaceScene {
     );
     this.callbacks?.onApproach?.(!this.paused && !this.reducedMotion);
     this.controls.minDistance = 0.04;
-    if (this.reducedMotion || this.paused) this.advance();
+    if (!manual && (this.reducedMotion || this.paused)) this.advance();
   }
 
   followMoon(step, elapsed) {
@@ -474,6 +469,7 @@ export class SpaceScene {
   }
 
   resetView() {
+    this.dolly = null;
     this.wheel = null;
     this.view = "full";
     this.motion = null;
@@ -616,21 +612,154 @@ export class SpaceScene {
     return frameSystem(this.orrery, f.wide, this.width, this.height);
   }
 
-  scroll(delta, id) {
+  // удерживаем под курсором точку плоскости, проходящей через центр вращения
+  zoomAt(delta, x, y) {
+    const { camera, controls } = this;
+    const system = this.mode === "system";
+    const base = system ? systemDistance(camera.aspect) : this.mapDistance();
+    const start = camera.position.distanceTo(controls.target);
+    if (delta < 0 && start >= base - 0.01 && !this.dolly) return false;
+    const depth = controls.target.clone().project(camera).z;
+    const point = new THREE.Vector3(
+      (x * 2) / this.width - 1,
+      1 - (y * 2) / this.height,
+      depth,
+    ).unproject(camera);
+    const previous = this.dolly?.end ?? start;
+    const end = THREE.MathUtils.clamp(
+      previous * Math.exp(-delta * 1.35),
+      controls.minDistance,
+      base,
+    );
+    const target = controls.target.clone();
+    if (end < start) target.lerp(point, 1 - end / start);
+    else if (start < base) target.multiplyScalar((base - end) / (base - start));
+    this.dolly = {
+      start,
+      end,
+      target,
+      origin: controls.target.clone(),
+      eye: camera.position.clone().sub(controls.target),
+      t: 0,
+    };
+    this.holdUntil = performance.now() + 3500;
+    return true;
+  }
+
+  advanceDolly(dt) {
+    const d = this.dolly;
+    d.t = this.reducedMotion ? 1 : Math.min(1, d.t + dt / 0.26);
+    const k = 1 - (1 - d.t) ** 3;
+    this.controls.target.lerpVectors(d.origin, d.target, k);
+    this.camera.position
+      .copy(this.controls.target)
+      .addScaledVector(d.eye, 1 + k * (d.end / d.start - 1));
+    if (d.t === 1) this.dolly = null;
+  }
+
+  startMoonZoom(id, back) {
+    const system = this.system;
+    const item = system.bodies.find((b) => b.moon.id === id);
+    const wheel = this.wheel;
+    const initial = {
+      min: this.controls.minDistance,
+      wide: system.wide,
+      mode: system.mode,
+      track: system.track,
+    };
+    this.inspectMoon(back ? "full" : id, "full", true);
+    this.flight = { lunar: true, manual: true, back, item, path: this.motion, initial };
+    this.motion = null;
+    this.wheel = wheel;
+    this.mode = "flight";
+    system.show = false;
+    this.controls.enabled = false;
+    this.setAutoRotate(false);
+    this.callbacks.onScrollStart(this.activeObject, item.moon);
+  }
+
+  moonFrame(t) {
+    const { item, path, back } = this.flight;
+    const point = item.body.position;
+    if (back) path.origin.copy(point);
+    else path.focus.copy(point);
+    path.t = back ? 1 - t : t;
+    flyTo(path, 0, this.camera.position, this.controls.target);
+    const aim = this.controls.target.clone().lerp(point, THREE.MathUtils.smoothstep(t, 0, 0.53));
+    this.camera.lookAt(aim);
+  }
+
+  landMoon(t) {
+    const { item, initial, back, path } = this.flight;
+    this.moonFrame(t);
+    const returning = Boolean(t) === back;
+    const system = this.system;
+    system.focus = t ? item : null;
+    system.wide = returning && initial.wide;
+    system.track = returning && initial.track;
+    system.mode = returning ? initial.mode : "full";
+    system.show = true;
+    this.controls.minDistance = returning ? initial.min : path.minDistance;
+    this.controls.enabled = true;
+    this.controls.update();
+    this.flight = null;
+    this.wheel = null;
+    this.mode = "orbit";
+    this.callbacks.onApproach(false);
+    this.callbacks.onMoonStop(system.focus?.moon, system.mode, system.wide);
+  }
+
+  startDeepZoom(object, back) {
+    this.startFlight(object, false, true);
+    const f = this.flight;
+    f.deep = true;
+    f.back = back;
+    f.prepared = back;
+    f.fromMap = true;
+    const origin = this.mapOrigin();
+    f.start = origin.position;
+    f.target = origin.target;
+    if (back) f.eye = this.camera.position.clone();
+    this.selectionRing.visible = false;
+  }
+
+  scroll(delta, id, moon, x, y) {
+    const chart = this.mode === "map" || this.mode === "system";
+    if (chart && !this.flight && !id && x != null && this.zoomAt(delta, x, y)) {
+      this.wheel = null;
+      return;
+    }
+    this.dolly = null;
+    if (moon && !this.flight && !this.system?.focus && this.wheel?.moon !== moon) this.wheel = null;
     if (!this.wheel) {
       let value = 0;
-      if (this.mode === "system") value = 1;
-      if (this.mode === "orbit") {
-        const base = this.orbitDistance(this.activeObject) * Math.hypot(1, 0.3);
-        value = 2 + Math.max(0, Math.log(base / this.camera.position.length()));
-        id = this.activeObject.id;
+      if (this.mode === "system") {
+        value = 1;
+        if (!id) id = "system";
       }
-      this.wheel = new WheelZoom(value, id);
+      if (this.mode === "orbit") {
+        id = this.activeObject.id;
+        const focus = this.system?.focus?.moon;
+        if (focus) {
+          moon = focus.id;
+          const base = (focus.size * 4.3) / Math.min(1, this.camera.aspect);
+          const radius = this.camera.position.distanceTo(this.controls.target);
+          value = 3 + Math.max(0, Math.log(base / radius));
+        } else {
+          const base =
+            this.orbitDistance(this.activeObject) *
+            Math.hypot(1, this.activeObject.model === "blackhole" ? 0.17 : 0.3);
+          const scale = solarRoute.includes(id) ? 2 : 1;
+          value = scale + (moon ? 0 : Math.max(0, Math.log(base / this.camera.position.length())));
+        }
+      }
+      this.wheel = new WheelZoom(value, id, moon);
     }
     const wheel = this.wheel;
     if (wheel.value <= 1 && id && delta > 0) wheel.id = id;
-    wheel.push(delta);
-    if (this.reducedMotion && wheel.target < 2)
+    if (moon && delta > 0) wheel.moon = moon;
+    wheel.push(delta, wheel.id === "system" ? 1 : 5);
+    if (this.reducedMotion && wheel.target < (wheel.moon ? 3 : 2))
       wheel.target = delta > 0 ? Math.ceil(wheel.target) : Math.floor(wheel.target);
     this.holdUntil = performance.now() + 1500;
   }
@@ -641,26 +770,38 @@ export class SpaceScene {
     if (!this.flight) {
       if (wheel.value === wheel.target) return;
       const back = wheel.target < wheel.value;
-      if (this.mode === "orbit" && (!back || wheel.value > 2)) {
+      const orbit = this.mode === "orbit";
+      const deep = wheel.id && wheel.id !== "system" && !solarRoute.includes(wheel.id);
+      const focused = this.system?.focus;
+      const local = focused ? 3 : deep ? 1 : 2;
+      if (orbit && (wheel.value > local || (!back && (focused || !wheel.moon)))) {
         const start = wheel.value;
-        const value = wheel.step(dt, 2, 4, this.reducedMotion);
+        const value = wheel.step(dt, local, 5, this.reducedMotion);
         this.zoom(Math.exp(start - value));
         if (
           value === wheel.target ||
-          (!back && this.camera.position.length() <= this.controls.minDistance + 0.001)
+          (!back &&
+            this.camera.position.distanceTo(this.controls.target) <=
+              this.controls.minDistance + 0.001)
         )
           this.wheel = null;
         return;
       }
-      if (this.mode === "map" || (this.mode === "system" && back)) this.startGalaxy(back, true);
-      else this.startFlight(back ? this.activeObject : getObject(wheel.id), back, true);
-      this.flight.manual = true;
-      this.callbacks.onScrollStart(this.flight.object);
+      if (orbit && ((back && focused) || (!back && wheel.moon)))
+        this.startMoonZoom(wheel.moon, back);
+      else {
+        if (deep && (orbit || this.mode === "map")) this.startDeepZoom(getObject(wheel.id), back);
+        else if (this.mode === "map" || (this.mode === "system" && back))
+          this.startGalaxy(back, true);
+        else this.startFlight(back ? this.activeObject : getObject(wheel.id), back, true);
+        this.flight.manual = true;
+        this.callbacks.onScrollStart(this.flight.object);
+      }
     }
     const f = this.flight;
     if (f.zoom?.exit) return;
-    const base = f.galactic ? 0 : 1;
-    const waiting = f.zoom && !f.zoom.back && !f.entry.ready;
+    const base = f.lunar ? 2 : f.zoom ? 1 : 0;
+    const waiting = f.entry && !f.entry.ready && !f.prepared && !f.zoom?.back;
     const value = wheel.step(dt, base, base + (waiting ? 0.27 : 1), this.reducedMotion);
     const t = value - base;
     if (f.galactic && wheel.target > 1 && !this.models.has(wheel.id))
@@ -669,32 +810,40 @@ export class SpaceScene {
     if (t === 0 || t === 1) {
       f.continuing = wheel.target !== value;
       this.land(t);
-      if (wheel.target !== value) this.wheel = wheel;
+      if (f.continuing) {
+        if (f.lunar && t === 0) wheel.moon = null;
+        this.wheel = wheel;
+      }
       return;
     }
     // компенсируем замедление автоматического пролёта по краям каждого участка
     const progress = Math.acos(1 - 2 * t) / Math.PI;
-    f.progress = f.back || f.zoom?.back ? 1 - progress : progress;
+    f.progress = f.deep || f.lunar ? progress : f.back || f.zoom?.back ? 1 - progress : progress;
   }
 
   land(t) {
     const f = this.flight;
     if (!f?.manual) return;
-    const back = t === 0;
-    if (f.galactic) f.back = back;
+    if (f.lunar) return this.landMoon(t);
+    if (f.galactic || f.deep) f.back = t === 0;
     else {
       f.prepared ||= f.zoom.back;
-      f.zoom.back = back;
+      f.zoom.back = t === 0;
     }
     this.finishFlight();
   }
 
   startGalaxy(back, manual = false) {
+    this.dolly = null;
     if (!manual) this.wheel = null;
     clearTimeout(this.warmTimer);
     this.ensureSystem().resize(this.camera.aspect);
     if (back) {
-      this.overviewEye = { position: this.camera.position.clone(), aspect: this.camera.aspect };
+      this.overviewEye = {
+        position: this.camera.position.clone(),
+        target: this.controls.target.clone(),
+        aspect: this.camera.aspect,
+      };
     } else {
       this.mapView = {
         position: this.camera.position.clone(),
@@ -738,7 +887,16 @@ export class SpaceScene {
       wide.updateProjectionMatrix();
     }
     const { position, target } = this.mapOrigin();
-    const veil = galaxyZoom(t, map, position, target, sun, wide, this.savedEye(aspect));
+    const veil = galaxyZoom(
+      t,
+      map,
+      position,
+      target,
+      sun,
+      wide,
+      this.savedEye(aspect),
+      this.savedCenter(aspect),
+    );
     const { layer, curtain } = this.orrery;
     if (!this.still) this.orrery.update(seconds);
     this.background.material.uniforms.uTime.value = this.time;
@@ -788,6 +946,7 @@ export class SpaceScene {
   }
 
   showSystem() {
+    this.dolly = null;
     this.wheel = null;
     clearTimeout(this.warmTimer);
     if (this.mode === "map")
@@ -816,6 +975,7 @@ export class SpaceScene {
     this.controls.maxPolarAngle = 1.36;
     this.resize();
     const aspect = this.camera.aspect;
+    this.controls.target.copy(this.savedCenter(aspect));
     this.camera.position.copy(this.savedEye(aspect));
     this.controls.update();
     this.lastFrame = this.fpsStart = performance.now();
@@ -823,17 +983,29 @@ export class SpaceScene {
     this.slowFrames = 0;
   }
 
+  savedCenter(aspect) {
+    const saved = this.overviewEye;
+    return saved?.target && aspect < 1 === saved.aspect < 1 ? saved.target : new THREE.Vector3();
+  }
+
   savedEye(aspect) {
     const saved = this.overviewEye;
     if (!saved || aspect < 1 !== saved.aspect < 1) return systemEye(aspect);
     return saved.position
       .clone()
-      .multiplyScalar(systemDistance(aspect) / systemDistance(saved.aspect));
+      .sub(this.savedCenter(aspect))
+      .multiplyScalar(systemDistance(aspect) / systemDistance(saved.aspect))
+      .add(this.savedCenter(aspect));
   }
 
   startOverview(f, back) {
     this.ensureSystem().resize(this.camera.aspect);
-    if (!back) this.overviewEye = { position: f.start.clone(), aspect: this.camera.aspect };
+    if (!back)
+      this.overviewEye = {
+        position: f.start.clone(),
+        target: f.target.clone(),
+        aspect: this.camera.aspect,
+      };
     const wide = new THREE.PerspectiveCamera(28, this.camera.aspect, 0.08, 1200);
     const orientation = new THREE.Quaternion().setFromAxisAngle(
       new THREE.Vector3(1, 0, 0),
@@ -919,19 +1091,13 @@ export class SpaceScene {
     const end = distance
       ? distance / Math.min(camera.aspect, 1)
       : this.orbitDistance(f.object) * Math.hypot(1, 0.3);
-    const offset = (
-      this.activeObject ? camera.view?.enabled : this.width >= 1000 && window.innerHeight > 540
-    )
-      ? 0.21
-      : 0;
-    zoomCameras(t, wide, eye, body, detail, orientation, end, offset);
+    zoomCameras(t, wide, eye, body, detail, orientation, end, 0, this.savedCenter(camera.aspect));
     this.orrery.fade(this.activeObject ? f.object.id : null, t);
     // звёздное поле сохраняет направление, пока меняется масштаб двух моделей
     const k = THREE.MathUtils.smootherstep(t, 0, 1);
     sky.aspect = camera.aspect;
     sky.fov = THREE.MathUtils.lerp(28, 44, k);
     sky.updateProjectionMatrix();
-    sky.projectionMatrix.elements[8] = -offset * k;
     sky.projectionMatrix.elements[9] = wide.projectionMatrix.elements[9] * (1 - k);
     sky.quaternion.copy(detail.quaternion);
     sky.position.copy(detail.position).multiplyScalar(THREE.MathUtils.smoothstep(t, 0.65, 1));
@@ -1107,6 +1273,11 @@ export class SpaceScene {
 
   travel(elapsed) {
     const flight = this.flight;
+    if (flight.lunar) {
+      this.moonFrame(flight.progress);
+      this.renderObject();
+      return;
+    }
     if (flight.galactic) return this.galaxyFrame(elapsed);
     if (this.reducedMotion) {
       this.finishFlight();
@@ -1115,7 +1286,9 @@ export class SpaceScene {
     }
     if (flight.zoom) return this.flySystem(elapsed);
     if (flight.pair) return this.flyBetween(elapsed);
-    const p = advanceFlight(flight.progress, elapsed, flight.entry.ready);
+    const p = flight.deep
+      ? flight.progress
+      : advanceFlight(flight.progress, elapsed, flight.entry.ready);
     flight.progress = p;
     if (p >= 1) {
       this.finishFlight();
@@ -1125,6 +1298,15 @@ export class SpaceScene {
     const { aim, dive, cover, speed, remaining } = journey(p);
     flight.distance += elapsed * speed * 2.6;
     if (p < 0.46) {
+      if (flight.deep && flight.prepared) {
+        this.scene.remove(this.objectGroup);
+        this.activeObject = this.objectGroup = null;
+        this.galaxy.visible = true;
+        this.scene.background = this.sky;
+        this.camera.fov = 30;
+        this.camera.clearViewOffset();
+        flight.prepared = false;
+      }
       if (flight.fromMap) {
         this.camera.position.lerpVectors(flight.start, flight.destination, 0.89 * dive);
         this.camera.lookAt(flight.focus.lerpVectors(flight.target, flight.destination, aim));
@@ -1144,6 +1326,7 @@ export class SpaceScene {
         distance * (elevation + 0.08 * remaining),
         distance,
       );
+      if (flight.eye) this.camera.position.lerp(flight.eye, 1 - remaining);
       this.camera.lookAt(0, 0, 0);
     }
     if (cover < 1) this.renderObject();
@@ -1174,6 +1357,7 @@ export class SpaceScene {
   }
 
   startFlight(object, back = false, manual = false) {
+    this.dolly = null;
     if (!manual) this.wheel = null;
     if (this.flight) return;
     clearTimeout(this.warmTimer);
@@ -1248,9 +1432,10 @@ export class SpaceScene {
     this.wheel = null;
     if (!this.flight) return;
     const flight = this.flight;
-    if (flight.galactic && flight.back) {
+    if (flight.lunar) return this.landMoon(flight.back ? 0 : 1);
+    if ((flight.galactic || flight.deep) && flight.back) {
       this.showMap();
-      this.callbacks.onMap(flight.manual);
+      this.callbacks.onMap(flight.manual, flight.object?.id);
       return;
     }
     if (flight.galactic || flight.zoom?.back) {
@@ -1278,7 +1463,11 @@ export class SpaceScene {
     this.controls.enabled = true;
     this.controls.autoRotate = this.autoRotate;
     this.resetView();
-    if (flight.manual && flight.zoom.distance) {
+    if (flight.eye) {
+      this.camera.position.copy(flight.eye);
+      this.controls.update();
+    }
+    if (flight.manual && flight.zoom?.distance) {
       this.camera.position
         .set(0, 0, flight.zoom.distance / Math.min(this.camera.aspect, 1))
         .applyQuaternion(flight.zoom.orientation);
@@ -1288,6 +1477,7 @@ export class SpaceScene {
   }
 
   showMap() {
+    this.dolly = null;
     this.wheel = null;
     this.releasePassage(true);
     this.clearMoons();
@@ -1393,6 +1583,7 @@ export class SpaceScene {
       if (this.system) this.followMoon(step, elapsed);
       animateModel(this.objectGroup, this.bodyTime, step, this.view, this.still || this.paused);
     }
+    if (this.dolly) this.advanceDolly(frameSeconds);
     if (this.wheel) this.advanceWheel(frameSeconds);
     if (this.flight) return this.travel(frameSeconds);
     if (this.motion) this.advance(elapsed);

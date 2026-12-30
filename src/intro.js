@@ -1,20 +1,21 @@
 import { inscription } from "./glyphs.js";
 
-export function startIntro(onReveal = () => {}) {
+export function startIntro(onReveal = () => {}, direct = false) {
   const dialog = document.querySelector("#intro");
   const button = document.querySelector("#intro-skip");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const events = new AbortController();
   const options = { signal: events.signal };
   let ready = false,
-    skipped = reduced,
+    skipped = reduced || direct,
     done = false,
     elapsed = false,
     fade;
-  dialog.classList.remove("ready", "leaving");
+  dialog.classList.remove("leaving", "direct");
   button.textContent = "Пропустить";
   button.disabled = false;
-  if (!reduced) inscription(dialog.querySelector(".inscription"));
+  if (skipped) dialog.classList.add("direct");
+  inscription(dialog.querySelector(".inscription"));
   dialog.showModal();
 
   function close() {
@@ -37,7 +38,7 @@ export function startIntro(onReveal = () => {}) {
   function skip() {
     skipped = true;
     if (!ready) {
-      button.textContent = "Загружается карта";
+      button.textContent = "Загрузка";
       button.disabled = true;
     }
     reveal();
@@ -46,7 +47,7 @@ export function startIntro(onReveal = () => {}) {
   const timer = setTimeout(() => {
     elapsed = true;
     reveal();
-  }, 5450);
+  }, 3200);
   dialog.addEventListener(
     "cancel",
     (event) => {
@@ -71,7 +72,6 @@ export function startIntro(onReveal = () => {}) {
   return {
     ready() {
       ready = true;
-      dialog.classList.add("ready");
       reveal();
     },
     fail: close,
