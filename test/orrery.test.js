@@ -115,18 +115,47 @@ test("zoom follows a moving planet without a jump in centre or radius", () => {
     }
 });
 
-test("the Sun stays visible while the galactic marker turns into the orbit view", () => {
-  const system = Object.create(Orrery.prototype);
-  system.beacon = new THREE.Sprite();
-  system.bodies = new Map();
-  system.dust = new THREE.Points();
+function makeOrrery(t) {
+  const previous = globalThis.document;
+  const context = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  globalThis.document = { createElement: () => ({ getContext: () => context }) };
+  t.after(() => {
+    if (previous) globalThis.document = previous;
+    else delete globalThis.document;
+  });
+  t.mock.method(THREE.TextureLoader.prototype, "load", () => new THREE.Texture());
+  return new Orrery();
+}
+
+test("one set of orbit lines keeps all eight highlights on their planets", (t) => {
+  const system = makeOrrery(t);
+  const geometry = system.paths.geometry;
+  assert.equal(geometry.instanceCount, 8);
+  assert.equal(geometry.attributes.position.count, 257);
+  const anchors = geometry.attributes.anchor;
+  for (const dt of [0, 4, 47, 312]) {
+    system.update(dt);
+    for (const [i, [id]] of orbits.slice(1).entries()) {
+      const { x, z } = system.bodies.get(id).globe.position;
+      assert.equal(anchors.getX(i), Math.fround(x));
+      assert.equal(anchors.getY(i), Math.fround(z));
+    }
+  }
+});
+
+test("the Sun stays visible while the galactic marker turns into the orbit view", (t) => {
+  const system = makeOrrery(t);
   system.appear(0, 3000);
+  assert.equal(system.paths.visible, false);
+  assert.equal(system.dust.visible, false);
   assert.equal(system.beacon.material.opacity, 1);
   assert.equal(system.dust.material.opacity, 0);
   system.appear(0.36, 900);
   assert.ok(system.beacon.material.opacity > 0 && system.beacon.material.opacity < 1);
   assert.ok(system.dust.material.opacity > 0);
   system.appear(1, 116);
+  assert.equal(system.paths.visible, true);
+  assert.equal(system.dust.visible, true);
   assert.equal(system.beacon.visible, false);
   assert.equal(system.dust.material.opacity, 0.44);
 });

@@ -35,11 +35,26 @@ export class SpaceScene {
       new THREE.TextureLoader().loadAsync(new URL("../assets/deep.webp", import.meta.url).href),
     ]);
     const scene = new SpaceScene(container, callbacks, galaxy, sky);
+    const { renderer, camera } = scene;
+    const { layer, curtain, beacon } = scene.ensureSystem();
     await Promise.all([
-      scene.renderer.compileAsync(scene.transit, scene.blackHoleCamera),
-      scene.renderer.compileAsync(scene.scene, scene.camera),
+      renderer.compileAsync(scene.transit, scene.blackHoleCamera),
+      renderer.compileAsync(scene.scene, camera),
+      renderer.compileAsync(layer, camera),
+      renderer.compileAsync(curtain, camera, layer),
     ]);
 
+    // первый вызов render создаёт буферы орбит и загружает текстуры свечения
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    beacon.visible = true;
+    try {
+      renderer.render(layer, camera);
+      renderer.render(curtain, camera);
+    } finally {
+      beacon.visible = false;
+      renderer.setScissorTest(false);
+    }
     return scene;
   }
 
@@ -68,7 +83,7 @@ export class SpaceScene {
       alpha: false,
       powerPreference: "high-performance",
     });
-    this.renderer.setClearColor(0x040811);
+    this.renderer.setClearColor(0x030710);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.setAttribute(
       "aria-label",
@@ -820,7 +835,10 @@ export class SpaceScene {
     const t = value - base;
     if (f.galactic && wheel.target > 1 && !this.models.has(wheel.id))
       this.warm(getObject(wheel.id));
-    this.callbacks.onScale(t);
+    if (f.scale !== t) {
+      this.callbacks.onScale(t);
+      f.scale = t;
+    }
     if (t === 0 || t === 1) {
       f.continuing = wheel.target !== value;
       this.land(t);
@@ -884,6 +902,11 @@ export class SpaceScene {
     this.lastFrame = performance.now();
   }
 
+  updateStars() {
+    for (const child of this.galaxy.children)
+      if (child.material?.uniforms?.uTime) child.material.uniforms.uTime.value = this.time;
+  }
+
   galaxyFrame(seconds) {
     const f = this.flight;
     if (!f.manual) f.progress = Math.min(1, f.progress + Math.min(seconds, 1) / 3.8);
@@ -895,35 +918,33 @@ export class SpaceScene {
     const t = f.back ? 1 - f.progress : f.progress;
     const aspect = this.camera.aspect;
     const { map, wide, sun } = f;
-    if (aspect !== map.aspect) {
+    if (aspect !== f.aspect) {
+      f.aspect = aspect;
+      f.origin = this.mapOrigin();
+      f.eye = this.savedEye(aspect);
+      f.center = this.savedCenter(aspect);
       map.aspect = wide.aspect = aspect;
       map.updateProjectionMatrix();
       wide.updateProjectionMatrix();
     }
-    const { position, target } = this.mapOrigin();
-    const veil = galaxyZoom(
-      t,
-      map,
-      position,
-      target,
-      sun,
-      wide,
-      this.savedEye(aspect),
-      this.savedCenter(aspect),
-    );
+    const { position, target } = f.origin;
+    const veil = galaxyZoom(t, map, position, target, sun, wide, f.eye, f.center);
     const { layer, curtain } = this.orrery;
     if (!this.still) this.orrery.update(seconds);
     this.background.material.uniforms.uTime.value = this.time;
     const opacity = this.background.material.uniforms.uOpacity;
     if (veil < 0.99) {
+      this.updateStars();
       opacity.value = 0.75;
       this.renderer.render(this.scene, map);
     } else this.renderer.clear();
     this.renderer.autoClear = false;
-    this.renderer.clearDepth();
+    if (veil < 0.99) this.renderer.clearDepth();
     if (veil > 0) {
-      curtain.material.uniforms.alpha.value = veil;
-      this.renderer.render(curtain, wide);
+      if (veil < 1) {
+        curtain.material.uniforms.alpha.value = veil;
+        this.renderer.render(curtain, wide);
+      }
       this.background.position.copy(wide.position);
       opacity.value = veil;
       this.renderer.render(this.background, wide);
@@ -955,7 +976,10 @@ export class SpaceScene {
     return { position, target: saved.target };
   }
   ensureSystem() {
-    if (!this.orrery) this.orrery = new Orrery();
+    if (!this.orrery)
+      this.orrery = new Orrery((texture) => {
+        if (!this.disposed) this.renderer.initTexture(texture);
+      });
     return this.orrery;
   }
 
@@ -1580,13 +1604,15 @@ export class SpaceScene {
 
   frame(now) {
     const idle = !this.motion && !this.dragging && now > this.holdUntil;
-    if ((idle || this.flight) && this.quality !== "high") {
+    const chart = this.mode === "map" || this.mode === "system" || this.flight?.galactic;
+    const limited = this.quality === "low" || (this.quality === "auto" && !chart);
+    if ((idle || this.flight) && limited) {
       if (now + 0.6 < this.nextIdleFrame) return;
       const budget = 1000 / (this.quality === "low" && !this.flight ? 30 : 60);
       this.nextIdleFrame = (now - this.nextIdleFrame >= budget ? now : this.nextIdleFrame) + budget;
     } else this.nextIdleFrame = now;
     const frameSeconds = Math.max(0, (now - this.lastFrame) / 1000);
-    if (this.flight && this.quality === "auto" && !this.flight.light) {
+    if (this.flight && !chart && this.quality === "auto" && !this.flight.light) {
       // одиночный долгий кадр при загрузке не меняет разрешение
       this.flight.slow = frameSeconds > 0.032 ? (this.flight.slow || 0) + 1 : 0;
       if (this.flight.slow >= 10) {
@@ -1604,7 +1630,7 @@ export class SpaceScene {
       this.callbacks.onFPS(fps);
       this.frames = 0;
       this.fpsStart = now;
-      if (!this.flight && this.quality === "auto" && this.budget[this.mode] === 1) {
+      if (!chart && !this.flight && this.quality === "auto" && this.budget[this.mode] === 1) {
         this.slowFrames = fps < 39 ? this.slowFrames + 1 : 0;
         if (this.slowFrames >= 2 || fps < 24) {
           this.budget[this.mode] = 0;
@@ -1671,14 +1697,14 @@ export class SpaceScene {
       if (moving) {
         this.galaxy.rotation.y -= 0.026 * elapsed;
         this.background.rotation.y += 0.0035 * elapsed;
-        this.galaxy.updateMatrixWorld();
+        this.galaxy.updateWorldMatrix(false, false);
       }
       for (const item of this.route?.children ?? []) {
         const path = item.userData.path;
         if (path) path.getPoint((this.time * 0.34 + 0.45) % 1, item.position);
       }
-      for (const child of [...this.galaxy.children, this.background])
-        if (child.material?.uniforms?.uTime) child.material.uniforms.uTime.value = this.time;
+      this.background.material.uniforms.uTime.value = this.time;
+      this.updateStars();
       this.selectionRing.material.opacity = 0.55 + Math.sin(this.time * 1.8) * 0.12;
       if (
         moving ||

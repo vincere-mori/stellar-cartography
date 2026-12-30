@@ -119,6 +119,36 @@ function dial() {
   return engraving;
 }
 
+// деления и окружности лежат в одной плоскости и отличаются только прозрачностью
+function chartLines() {
+  const positions = [],
+    colors = [];
+  const gold = new THREE.Color("#c9b07b");
+  function point(r, a, alpha) {
+    positions.push(Math.cos(a) * r, -1.5, Math.sin(a) * r);
+    colors.push(gold.r, gold.g, gold.b, alpha);
+  }
+  for (const r of [15, 28, 39.8, 40.15, 42]) {
+    const alpha = r > 39 ? 0.36 : 0.13;
+    for (let i = 0; i < 192; i++) {
+      point(r, (i * Math.PI) / 96, alpha);
+      point(r, ((i + 1) * Math.PI) / 96, alpha);
+    }
+  }
+  for (let i = 0; i < 240; i++) {
+    const a = (i * Math.PI) / 120;
+    point(40.15, a, 0.59);
+    point(i % 5 ? 40.56 : i % 10 ? 40.9 : 41.55, a, 0.59);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  return new THREE.LineSegments(
+    geometry,
+    new THREE.LineBasicMaterial({ transparent: true, vertexColors: true }),
+  );
+}
+
 export async function makeGalaxy() {
   const texture = await new THREE.TextureLoader().loadAsync(
     new URL("../assets/milky-way.webp", import.meta.url).href,
@@ -205,42 +235,11 @@ export async function makeGalaxy() {
   const coreSmall = glow("#fff0d2", 6, 0.35);
   coreSmall.position.y = 0.6;
   group.add(coreSmall);
-  const grid = new THREE.Group();
-  for (const radius of [15, 28, 39.8, 40.15, 42]) {
-    const points = Array.from(
-      { length: 193 },
-      (_, i) =>
-        new THREE.Vector3(
-          Math.cos((i / 192) * Math.PI * 2) * radius,
-          -1.5,
-          Math.sin((i / 192) * Math.PI * 2) * radius,
-        ),
-    );
-    grid.add(
-      new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(points),
-        new THREE.LineBasicMaterial({
-          color: "#c9b07b",
-          transparent: true,
-          opacity: radius > 39 ? 0.36 : 0.13,
-        }),
-      ),
-    );
+  group.add(chartLines(), dial());
+  for (const part of group.children) {
+    part.updateMatrix();
+    part.matrixAutoUpdate = false;
   }
-  const ticks = [];
-  for (let i = 0; i < 240; i++) {
-    const a = (i * Math.PI) / 120;
-    for (const r of [40.15, i % 5 ? 40.56 : i % 10 ? 40.9 : 41.55])
-      ticks.push(new THREE.Vector3(Math.cos(a) * r, -1.5, Math.sin(a) * r));
-  }
-  grid.add(
-    new THREE.LineSegments(
-      new THREE.BufferGeometry().setFromPoints(ticks),
-      new THREE.LineBasicMaterial({ color: "#c9b07b", transparent: true, opacity: 0.59 }),
-    ),
-  );
-  grid.add(dial());
-  group.add(grid);
   return group;
 }
 

@@ -93,3 +93,29 @@ test("only sustained slow frames in auto mode reduce detail in flight", () => {
     assert.equal(changes, quality === "auto" ? 1 : 0);
   }
 });
+
+test("galactic zoom uses each refresh and keeps the selected resolution", () => {
+  const scene = Object.create(SpaceScene.prototype);
+  let frames = 0;
+  Object.assign(scene, {
+    mode: "flight",
+    quality: "auto",
+    flight: { galactic: true },
+    lastFrame: 0,
+    nextIdleFrame: 0,
+    fpsStart: 0,
+    frames: 0,
+    time: 0,
+    travel() {
+      frames++;
+    },
+    applyQuality() {
+      assert.fail("unexpected resolution change");
+    },
+  });
+  for (let n = 1; n <= 36; n++) scene.frame((n * 1000) / 144);
+  assert.equal(frames, 36);
+  for (let n = 1; n <= 15; n++) scene.frame(250 + n * 40);
+  assert.equal(frames, 51);
+  assert.ok(!scene.flight.light);
+});

@@ -201,6 +201,14 @@ for (const group of [$("#orbit-labels"), dial]) {
 }
 
 let projectedBodies = [];
+const labelPositions = [
+  [0, 1],
+  [0, -1],
+  [1, 0],
+  [-1, 0],
+  [1, 1],
+  [1, -1],
+];
 function renderBodies(points, width, height) {
   projectedBodies = points;
   if (cinematic) return;
@@ -218,16 +226,10 @@ function renderBodies(points, width, height) {
     const gap = Math.max(18, r + 14);
     const side = x < width / 2 ? -1 : 1;
     const horizontal = (r + half + 6) * side;
-    const slots = [
-      [0, gap],
-      [0, -gap],
-      [horizontal, 0],
-      [-horizontal, 0],
-      [horizontal, gap],
-      [horizontal, -gap],
-    ];
     let labelX, labelY;
-    for (const [dx, dy] of slots) {
+    for (const [sx, sy] of labelPositions) {
+      const dx = sx * horizontal,
+        dy = sy * gap;
       const u = x + dx,
         v = y + dy;
       if (u < half + 3 || u > width - half - 3 || v < top || v > height - 12) continue;
@@ -339,12 +341,14 @@ function renderLabels(points, width, height) {
   }
   if (!layout) return;
   const used = [];
-  const priority = (id) => (id === mapId(state.selected) ? 2 : id === mapId(origin()) ? 1 : 0);
+  const selected = mapId(state.selected),
+    start = mapId(origin());
+  const priority = (id) => (id === selected ? 2 : id === start ? 1 : 0);
   points = [...points].sort((a, b) => priority(b.id) - priority(a.id));
   for (const { id, visible, x, y } of points) {
     const button = labels.get(id);
     if (!visible) continue;
-    const name = button.querySelector("span");
+    const name = button.lastElementChild;
     const [half, offset] = sizes.get(id);
     const cx = Math.max(half + 5, Math.min(width - half - 5, x));
 

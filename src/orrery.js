@@ -46,27 +46,50 @@ export function systemEye(aspect) {
   );
 }
 
-function orbitPath(radius) {
-  const points = [],
+// все восемь орбит используют одну окружность. начало дуги следует за планетой
+function orbitPaths() {
+  const geometry = new THREE.InstancedBufferGeometry();
+  const positions = [],
     colors = [];
   for (let i = 0; i <= 256; i++) {
-    const t = i / 256,
-      a = t * tau;
-    points.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+    const t = i / 256;
+    positions.push(Math.cos(t * tau), 0, Math.sin(t * tau));
     const glow = Math.exp(-t * 12);
     colors.push(0.22 + 0.74 * glow, 0.29 + 0.42 * glow, 0.37 + 0.08 * glow);
   }
-  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  return new THREE.Line(
-    geometry,
-    new THREE.LineBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.44,
-      depthWrite: false,
-    }),
+  geometry.instanceCount = orbits.length - 1;
+  const anchors = new THREE.InstancedBufferAttribute(
+    new Float32Array(geometry.instanceCount * 2),
+    2,
   );
+  anchors.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute("anchor", anchors);
+  const material = new THREE.ShaderMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    uniforms: { opacity: { value: 0.44 } },
+    vertexShader: `
+      attribute vec2 anchor;
+      varying vec3 tint;
+      void main(){
+        vec2 p=anchor*position.x + vec2(-anchor.y,anchor.x)*position.z;
+        tint=color;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x,0.,p.y,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 tint;
+      uniform float opacity;
+      void main(){
+        gl_FragColor=vec4(tint, opacity);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const lines = new THREE.Line(geometry, material);
+  lines.frustumCulled = false;
+  return lines;
 }
 
 function belt() {
@@ -170,7 +193,7 @@ function rings() {
 }
 
 export class Orrery {
-  constructor() {
+  constructor(onAtlasReady) {
     this.layer = new THREE.Scene();
     this.curtain = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
@@ -189,24 +212,24 @@ export class Orrery {
     this.time = 0;
     this.rate = 1;
     this.dust = belt();
-    this.layer.add(this.dust);
+    this.paths = orbitPaths();
+    this.layer.add(this.dust, this.paths);
     this.beacon = glow("#ffad40", 1, 1);
     this.beacon.visible = false;
     this.beacon.renderOrder = 3;
     this.layer.add(this.beacon);
     this.atlas = new THREE.TextureLoader().load(
       new URL("../assets/orbits.webp", import.meta.url).href,
+      onAtlasReady,
     );
     this.atlas.wrapS = THREE.RepeatWrapping;
     const geometry = new THREE.SphereGeometry(1, 32, 20);
     for (const orbit of [...orbits, ["moon", 2.05, 0.31, 19, 0.25, 5]]) {
-      const [id, radius, size, , , row] = orbit;
+      const [id, , size, , , row] = orbit;
       const globe = new THREE.Mesh(geometry, sphere(this.atlas, row));
       globe.scale.setScalar(size);
       globe.rotation.z = id === "uranus" ? 1.7 : id === "earth" ? 0.4 : 0.07;
-      const path = radius && id !== "moon" ? orbitPath(radius) : null;
-      if (path) this.layer.add(path);
-      const body = { id, orbit, size, globe, path, projected: new THREE.Vector3() };
+      const body = { id, orbit, size, globe, projected: new THREE.Vector3() };
       if (id === "saturn") {
         body.rings = rings();
         body.rings.scale.setScalar(size);
@@ -255,13 +278,16 @@ export class Orrery {
   update(dt) {
     this.time += dt * this.rate;
     this.dust.rotation.y = this.time * 0.039;
-    for (const { id, orbit, globe, path, rings } of this.bodies.values()) {
-      const angle = orbitPoint(orbit, this.time, globe.position);
+    const anchors = this.paths.geometry.attributes.anchor;
+    let index = 0;
+    for (const { id, orbit, globe, rings } of this.bodies.values()) {
+      orbitPoint(orbit, this.time, globe.position);
       if (id === "moon") globe.position.add(this.bodies.get("earth").globe.position);
       if (rings) rings.position.copy(globe.position);
-      if (path) path.rotation.y = angle;
+      if (id !== "sun" && id !== "moon") anchors.setXY(index++, globe.position.x, globe.position.z);
       globe.rotation.y = -1.9 + this.time * (id === "jupiter" ? 0.17 : 0.065);
     }
+    anchors.needsUpdate = true;
   }
 
   appear(t, distance) {
@@ -275,18 +301,21 @@ export class Orrery {
   fade(target, t, overall = 1) {
     this.beacon.visible = false;
     const rest = overall * (1 - smoothstep(t, 0.21, 0.65));
-    this.dust.material.opacity = 0.44 * rest;
-    for (const { id, globe, path, rings } of this.bodies.values()) {
+    this.dust.visible = this.paths.visible = rest > 0;
+    this.paths.material.uniforms.opacity.value = this.dust.material.opacity = 0.44 * rest;
+    for (const { id, globe, rings } of this.bodies.values()) {
       const selected = id === target || (id === "moon" && target === "earth");
       const alpha = selected ? 1 - smoothstep(t, 0.07, 0.22) : rest;
       globe.visible = alpha > 0;
       globe.material.uniforms.opacity.value = alpha;
-      if (path) path.material.opacity = 0.44 * rest;
+      if (rings) rings.visible = globe.visible;
       if (id === "saturn") rings.material.uniforms.opacity.value = alpha;
       if (id === "uranus") rings.material.opacity = alpha * 0.33;
       if (id === "sun")
-        for (const [index, halo] of this.aura.entries())
+        for (const [index, halo] of this.aura.entries()) {
+          halo.visible = globe.visible;
           halo.material.opacity = alpha * (index ? 0.95 : 0.68);
+        }
     }
   }
 }
