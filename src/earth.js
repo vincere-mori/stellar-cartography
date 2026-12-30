@@ -1,3 +1,4 @@
+import { sphere } from "./spheres.js";
 import * as THREE from "three";
 import { turbulence } from "./nebula.js";
 import { surfaceMap, vertexShader } from "./worlds.js";
@@ -142,7 +143,7 @@ export function makeEarth() {
       fragmentShader,
       ...options,
     });
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 192, 112), material);
+    const mesh = new THREE.Mesh(sphere(radius, 192, 112), material);
     mesh.renderOrder = group.children.length;
     group.add(mesh);
   }

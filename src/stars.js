@@ -1,3 +1,4 @@
+import { sphere } from "./spheres.js";
 import { turbulence } from "./nebula.js";
 import * as THREE from "three";
 
@@ -194,12 +195,12 @@ export function makeStar(red, random, glow) {
     uRed: { value: red ? 1 : 0 },
   };
   const disk = new THREE.Mesh(
-    new THREE.SphereGeometry(2.45, 160, 112),
+    sphere(2.45, 160, 112),
     new THREE.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: surface() }),
   );
   star.add(disk);
   const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(3.58, 96, 64),
+    sphere(3.58, 96, 64),
     new THREE.ShaderMaterial({
       uniforms,
       vertexShader: vertex,

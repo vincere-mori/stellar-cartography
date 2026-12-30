@@ -1,6 +1,7 @@
+import { sphere } from "./spheres.js";
 import * as THREE from "three";
 import { turbulence } from "./nebula.js";
-import { surfaceMap } from "./worlds.js";
+import { surfaceMap, uploadSurface } from "./worlds.js";
 import { moonsOf } from "./satellites.js";
 
 const vertexShader = `
@@ -152,7 +153,8 @@ function ejecta(io, clock) {
 }
 
 function moonBody(moon) {
-  const geometry = new THREE.SphereGeometry(1, 128, 80);
+  const geometry =
+    moon.parent === "mars" ? new THREE.SphereGeometry(1, 128, 80) : sphere(1, 128, 80);
   if (moon.parent === "mars") {
     const position = geometry.attributes.position;
     const v = new THREE.Vector3();
@@ -183,7 +185,7 @@ function moonBody(moon) {
     geometry,
     new THREE.ShaderMaterial({
       uniforms,
-      defines: { [moon.id.toUpperCase()]: 1 },
+      defines: ["europa", "io", "titan"].includes(moon.id) ? { [moon.id.toUpperCase()]: 1 } : {},
       vertexShader,
       fragmentShader: surface,
     }),
@@ -193,7 +195,7 @@ function moonBody(moon) {
     globe.add(ejecta(moon.id === "io", uniforms.clock));
   if (moon.id === "titan") {
     const air = new THREE.Mesh(
-      new THREE.SphereGeometry(1.047, 128, 80),
+      sphere(1.047, 128, 80),
       new THREE.ShaderMaterial({
         uniforms,
         vertexShader,
@@ -252,7 +254,8 @@ export function placeMoon(moon, body, plane, time) {
 const orbitOpacity = 0.115;
 
 export class MoonSystem {
-  constructor(parent, container, select, shadows) {
+  constructor(parent, container, select, shadows, renderer) {
+    this.renderer = renderer;
     this.plane = planeFor(parent);
     this.axis = yAxis.clone().applyQuaternion(this.plane);
     this.group = new THREE.Group();
@@ -282,7 +285,8 @@ export class MoonSystem {
     const hi = resolution === "map";
     if (hi && entry.hd) return entry.hd;
     const task = surfaceMap(entry.moon.id + "-" + resolution, "passage1")
-      .then((texture) => {
+      .then(async (texture) => {
+        if (hi && !this.disposed) await uploadSurface(this.renderer, texture, () => this.disposed);
         const u = entry.body.material.uniforms;
         if (this.disposed || (!hi && u.albedo.value)) return texture.dispose();
         if (hi) {

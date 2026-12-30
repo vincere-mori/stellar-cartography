@@ -1,3 +1,5 @@
+import { uploadSurface } from "./worlds.js";
+import { setDetail } from "./spheres.js";
 import {
   Orrery,
   Flyby,
@@ -252,7 +254,8 @@ export class SpaceScene {
   applyQuality() {
     const { width, height, quality } = this;
     const view = this.activeObject ? "orbit" : this.mode === "system" ? "system" : "map";
-    const level = quality === "high" ? 2 : quality === "low" ? 0 : this.budget[view];
+    const level =
+      quality === "high" ? 2 : quality === "low" || this.flight?.light ? 0 : this.budget[view];
     const limit = level === 0 ? 0.78 : level === 2 ? 2 : view === "orbit" ? 1.4 : 1.2;
     const dpr = Math.min(
       devicePixelRatio,
@@ -267,6 +270,7 @@ export class SpaceScene {
       this.renderer.setDrawingBufferSize(width, height, dpr);
     }
     this.renderer.getDrawingBufferSize(this.blackHoleMaterial.uniforms.uResolution.value);
+    this.pixelHeight = this.renderer.domElement.height;
     this.galaxy.userData.setDensity(level);
     this.background.geometry.setDrawRange(0, level === 0 ? 3100 : level === 1 ? 6200 : Infinity);
     this.scene.traverse((child) => {
@@ -572,10 +576,16 @@ export class SpaceScene {
         // карты дня, ночи и облаков не должны загружаться на GPU в одном кадре
         for (const texture of textures) {
           if (texture.image?.decode) await texture.image.decode();
-          if (!this.paused && textures.size > 1 && performance.now() - this.lastFrame < 120)
+          if (!this.paused && texture.image?.width >= 1024)
             await new Promise(requestAnimationFrame);
           if (this.disposed || this.models.get(object.id) !== entry) return;
-          this.renderer.initTexture(texture);
+          if (this.paused) this.renderer.initTexture(texture);
+          else
+            await uploadSurface(
+              this.renderer,
+              texture,
+              () => this.disposed || this.models.get(object.id) !== entry,
+            );
         }
         entry.ready = true;
       })
@@ -583,7 +593,9 @@ export class SpaceScene {
         if (this.disposed || this.models.get(object.id) !== entry) return;
         console.error(error);
         entry.ready = true;
-        this.callbacks.onError("Не удалось загрузить модель. Проверьте соединение.");
+        if (this.flight?.object?.id === object.id || this.activeObject?.id === object.id)
+          this.callbacks.onError("Не удалось загрузить модель. Проверьте соединение.");
+        else this.forgetModel(object.id);
       });
     return entry;
   }
@@ -595,6 +607,7 @@ export class SpaceScene {
       this.container,
       this.callbacks.onMoon,
       model.children[0].material.uniforms.satellites?.value,
+      this.renderer,
     );
     system.show = true;
     return system;
@@ -690,7 +703,7 @@ export class SpaceScene {
   }
 
   landMoon(t) {
-    const { item, initial, back, path } = this.flight;
+    const { item, initial, back, path, light } = this.flight;
     this.moonFrame(t);
     const returning = Boolean(t) === back;
     const system = this.system;
@@ -705,6 +718,7 @@ export class SpaceScene {
     this.flight = null;
     this.wheel = null;
     this.mode = "orbit";
+    if (light) this.applyQuality();
     this.callbacks.onApproach(false);
     this.callbacks.onMoonStop(system.focus?.moon, system.mode, system.wide);
   }
@@ -1119,7 +1133,7 @@ export class SpaceScene {
     const model = flight.entry.model;
     const stage = new THREE.Scene();
     stage.add(model);
-    const system = this.makeSystem(flight.object, model);
+    const system = flight.moons;
     if (system) stage.add(system.group);
     animateModel(model, this.bodyTime, 0, "full", true);
     const direction = Math.sign(
@@ -1236,9 +1250,14 @@ export class SpaceScene {
       pair.system.setLunarScale(THREE.MathUtils.smoothstep(progress, 0.78, 1));
     this.renderObject();
     this.renderer.autoClear = false;
-    if (!pair.flyby || progress * pair.duration < 3.5)
+    if (!pair.flyby || progress * pair.duration < 3.5) {
+      setDetail(pair.outgoing, this.pixelHeight, this.objectGroup, this.system);
       this.renderer.render(pair.departure, pair.outgoing);
-    if (f.entry.ready) this.renderer.render(pair.stage, pair.incoming);
+    }
+    if (f.entry.ready) {
+      setDetail(pair.incoming, this.pixelHeight, f.entry.model, pair.system);
+      this.renderer.render(pair.stage, pair.incoming);
+    }
     if (pair.flyby) {
       const id = pair.flyby.update(progress * pair.duration, camera.aspect, pair.direction);
       if (id !== pair.passing) {
@@ -1259,15 +1278,15 @@ export class SpaceScene {
       flight.entry.model !== this.objectGroup
     )
       this.forgetModel(flight.object.id);
+    if (cancelled && flight?.moons && flight.moons !== this.system) {
+      flight.moons.dispose();
+      disposeGroup(flight.moons.group);
+    }
     const pair = this.flight?.pair;
     if (!pair) return;
     if (!cancelled && this.activeObject.id === "moon" && this.flight.object.id === "earth")
       pair.system.setLunarScale(1);
     pair.departure.clear();
-    if (cancelled && pair.system) {
-      pair.system.dispose();
-      disposeGroup(pair.system.group);
-    }
     pair.stage.clear();
   }
 
@@ -1382,6 +1401,17 @@ export class SpaceScene {
       fromMap: this.mode === "map",
       prepared: false,
     };
+    if (!back && moonsOf(object.id).length) {
+      const { entry } = this.flight;
+      const moons = this.makeSystem(object, entry.model);
+      this.flight.moons = moons;
+      const programs = this.renderer.compileAsync(moons.group, this.camera, this.scene);
+      const target = { model: entry.model, ready: false };
+      target.done = Promise.all([entry.done, programs]).then(() => {
+        target.ready = true;
+      });
+      this.flight.entry = target;
+    }
     if (back || (this.mode === "system" && solarRoute.includes(object.id)))
       this.startOverview(this.flight, back);
     else if (
@@ -1409,7 +1439,7 @@ export class SpaceScene {
     this.view = "full";
     animateModel(this.objectGroup, this.bodyTime, 0, this.view, true);
     this.scene.add(this.objectGroup);
-    this.system = this.flight?.pair?.system || this.makeSystem(object, this.objectGroup);
+    this.system = this.flight?.moons || this.makeSystem(object, this.objectGroup);
     if (this.system) this.scene.add(this.system.group);
     this.galaxy.visible = false;
     this.controls.target.set(0, 0, 0);
@@ -1458,6 +1488,7 @@ export class SpaceScene {
     if (!this.flight.prepared) this.prepareOrbit(object);
     this.flight = null;
     this.mode = "orbit";
+    if (flight.light) this.applyQuality();
     this.fpsStart = performance.now();
     this.frames = 0;
     this.controls.enabled = true;
@@ -1539,6 +1570,8 @@ export class SpaceScene {
     } else {
       if (this.mode === "system" || (this.flight?.zoom && !this.activeObject))
         this.background.position.copy(this.camera.position);
+      if (this.objectGroup?.parent === this.scene)
+        setDetail(this.camera, this.pixelHeight, this.objectGroup, this.system);
       this.renderer.render(this.scene, this.camera);
       this.background.position.set(0, 0, 0);
       if (this.mode === "system") this.renderSystem(this.camera);
@@ -1553,6 +1586,14 @@ export class SpaceScene {
       this.nextIdleFrame = (now - this.nextIdleFrame >= budget ? now : this.nextIdleFrame) + budget;
     } else this.nextIdleFrame = now;
     const frameSeconds = Math.max(0, (now - this.lastFrame) / 1000);
+    if (this.flight && this.quality === "auto" && !this.flight.light) {
+      // одиночный долгий кадр при загрузке не меняет разрешение
+      this.flight.slow = frameSeconds > 0.032 ? (this.flight.slow || 0) + 1 : 0;
+      if (this.flight.slow >= 10) {
+        this.flight.light = true;
+        this.applyQuality();
+      }
+    }
     const elapsed = Math.min(frameSeconds, 0.25);
     const dt = Math.min(elapsed, 0.05);
     this.lastFrame = now;

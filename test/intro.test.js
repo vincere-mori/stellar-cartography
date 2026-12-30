@@ -71,7 +71,7 @@ test("intro closes automatically only after both loading and the sequence finish
   view.advance(6500);
   assert.equal(view.dialog.open, true);
   view.intro.ready();
-  view.advance(750);
+  view.advance(2350);
   assert.equal(view.dialog.open, false);
 });
 
@@ -99,18 +99,20 @@ test("renderer failure dismisses the intro so the error remains accessible", (t)
 test("the compass animation finishes automatically after the map is ready", (t) => {
   const view = setup(t);
   view.intro.ready();
-  view.advance(3150);
+  view.advance(2450);
   assert.equal(view.dialog.open, true);
   view.advance(100);
   assert.equal(view.dialog.open, true);
-  view.advance(750);
+  view.advance(1500);
+  assert.equal(view.dialog.open, true);
+  view.dialog.handlers.animationend({ animationName: "open-dial" });
   assert.equal(view.dialog.open, false);
 });
 
-test("the render loop starts once, even when skipping during the fade", (t) => {
+test("the render loop starts once, even when skipping during the opening", (t) => {
   const view = setup(t);
   view.intro.ready();
-  view.advance(2900);
+  view.advance(2300);
   assert.equal(view.reveals(), 0);
   view.advance(400);
   assert.equal(view.reveals(), 1);

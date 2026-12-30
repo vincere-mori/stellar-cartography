@@ -1,3 +1,4 @@
+import { sphere } from "./spheres.js";
 import * as THREE from "three";
 
 // оптическая толщина вдоль радиуса колец
@@ -170,7 +171,7 @@ export function makeSaturn(random, noise) {
   group.rotation.z = -0.32;
   const uniforms = { uRings: { value: radialProfile(random) }, uTime: { value: 0 } };
   const planet = new THREE.Mesh(
-    new THREE.SphereGeometry(2, 192, 128),
+    sphere(2, 192, 128),
     new THREE.ShaderMaterial({
       uniforms,
       vertexShader: vertex,

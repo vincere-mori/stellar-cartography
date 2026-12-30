@@ -437,7 +437,7 @@ export function disposeGroup(group) {
     materials = new Set(),
     textures = new Set();
   group.traverse((child) => {
-    if (child.geometry) geometries.add(child.geometry);
+    if (child.geometry && !child.geometry.userData.shared) geometries.add(child.geometry);
     if (child.material)
       for (const material of [].concat(child.material)) {
         materials.add(material);

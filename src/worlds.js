@@ -1,3 +1,4 @@
+import { sphere } from "./spheres.js";
 import * as THREE from "three";
 
 const colors = {
@@ -160,10 +161,71 @@ const fragmentShader = `
   }`;
 
 // карты загружаются только при выборе объекта
+async function loadTexture(url) {
+  if (
+    typeof Worker === "function" &&
+    typeof OffscreenCanvas === "function" &&
+    url.protocol !== "file:" &&
+    !url.pathname.endsWith("-low.webp")
+  ) {
+    const result = await new Promise((resolve) => {
+      const worker = new Worker(new URL("./texture-worker.js", import.meta.url));
+      worker.onmessage = ({ data }) => {
+        worker.terminate();
+        resolve(data);
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        resolve(null);
+      };
+      worker.postMessage(url.href);
+    }).catch(() => null);
+    if (result) {
+      const map = new THREE.DataTexture(new Uint8Array(result.pixels), result.width, result.height);
+      map.generateMipmaps = true;
+      map.magFilter = THREE.LinearFilter;
+      map.minFilter = THREE.LinearMipmapLinearFilter;
+      map.needsUpdate = true;
+      return map;
+    }
+  }
+  return new THREE.TextureLoader().loadAsync(url.href);
+}
+
+export async function uploadSurface(renderer, texture, cancelled) {
+  const bytesPerFrame = 2 * 1024 * 1024;
+  if (!texture.isDataTexture || texture.image.data.byteLength <= bytesPerFrame) {
+    renderer.initTexture(texture);
+    return;
+  }
+  const { width, height, data } = texture.image;
+  const rows = Math.max(1, Math.floor(bytesPerFrame / (width * 4)));
+  const strip = new THREE.DataTexture(null, width, rows);
+  const offset = new THREE.Vector2();
+  // сначала выделяем память, затем копируем строки без промежуточной генерации mip-уровней
+  texture.source.dataReady = false;
+  try {
+    renderer.initTexture(texture);
+    for (let y = 0; y < height; y += rows) {
+      await new Promise(requestAnimationFrame);
+      if (cancelled()) return;
+      const end = Math.min(height, y + rows);
+      strip.image.height = end - y;
+      strip.image.data = data.subarray(y * width * 4, end * width * 4);
+      texture.generateMipmaps = end === height;
+      renderer.copyTextureToTexture(strip, texture, null, offset.set(0, y));
+    }
+  } finally {
+    texture.generateMipmaps = true;
+    texture.source.dataReady = true;
+    strip.dispose();
+  }
+}
+
 export async function surfaceMap(name, version = "") {
   const url = new URL("../assets/" + name + ".webp", import.meta.url);
   if (version) url.searchParams.set("v", version);
-  const map = await new THREE.TextureLoader().loadAsync(url.href);
+  const map = await loadTexture(url);
   map.wrapS = THREE.RepeatWrapping;
   map.anisotropy = 4;
   return map;
@@ -193,7 +255,7 @@ export function makeWorld(name) {
     vertexShader,
     fragmentShader,
   });
-  const geometry = new THREE.SphereGeometry(2.45, 160, 96);
+  const geometry = sphere(2.45, 160, 96);
   const globe = new THREE.Mesh(geometry, material);
   globe.scale.y = scale;
   group.rotation.x = -0.28;

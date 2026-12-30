@@ -15,7 +15,8 @@ export function startIntro(onReveal = () => {}, direct = false) {
   button.textContent = "Пропустить";
   button.disabled = false;
   if (skipped) dialog.classList.add("direct");
-  inscription(dialog.querySelector(".inscription"));
+  const dial = dialog.querySelector(".inscription");
+  inscription(dial);
   dialog.showModal();
 
   function close() {
@@ -31,8 +32,13 @@ export function startIntro(onReveal = () => {}, direct = false) {
     if (!ready || done || (!skipped && !elapsed)) return;
     if (!fade) onReveal();
     if (skipped) return close();
+    // внутренний радиус кольца равен 120 из 320 единиц SVG
+    if (dial) {
+      const radius = dial.getBoundingClientRect().width * 0.375;
+      dial.style.setProperty("--spread", (0.76 * Math.max(innerWidth, innerHeight)) / radius);
+    }
     dialog.classList.add("leaving");
-    fade = setTimeout(close, 740);
+    fade = setTimeout(close, 2350);
   }
 
   function skip() {
@@ -47,7 +53,14 @@ export function startIntro(onReveal = () => {}, direct = false) {
   const timer = setTimeout(() => {
     elapsed = true;
     reveal();
-  }, 3200);
+  }, 2500);
+  dialog.addEventListener(
+    "animationend",
+    (event) => {
+      if (event.animationName === "open-dial") close();
+    },
+    options,
+  );
   dialog.addEventListener(
     "cancel",
     (event) => {

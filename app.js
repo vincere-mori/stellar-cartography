@@ -184,6 +184,22 @@ for (const id of solarRoute) {
   bodyLabels.set(id, button);
 }
 
+// начинаем готовить планету, только если курсор задержался на ней
+function anticipatePlanet(event) {
+  const button = event.target.closest("[data-world]");
+  if (!button || !scene || scene.flight || navigator.connection?.saveData) return;
+  const id = button.dataset.world;
+  if (scene.models.has(id)) return;
+  clearTimeout(scene.warmTimer);
+  scene.warmTimer = setTimeout(() => {
+    if (!scene.flight && button.matches(":hover, :focus-visible")) scene.warm(getObject(id));
+  }, 180);
+}
+for (const group of [$("#orbit-labels"), dial]) {
+  group.addEventListener("pointerover", anticipatePlanet);
+  group.addEventListener("focusin", anticipatePlanet);
+}
+
 let projectedBodies = [];
 function renderBodies(points, width, height) {
   projectedBodies = points;
