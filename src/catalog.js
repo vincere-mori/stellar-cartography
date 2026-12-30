@@ -195,15 +195,115 @@ export const objects = [
     model: "blackhole",
     radius: 16,
   },
+  {
+    id: "moon",
+    name: "Луна",
+    alias: "Moon / Luna",
+    type: "Спутник Земли",
+    category: "moon",
+    color: "#ddd6c6",
+    distance: "385 000 км",
+    distanceLabel: "От Земли, в среднем",
+    sector: "Солнечная система",
+    position: [-14, 0.8, -4],
+    description:
+      "Луна делает оборот вокруг оси за то же время, за которое обходит Землю. Поэтому мы видим почти всегда одно полушарие.",
+    highlight:
+      "Вдоль границы дня и ночи тени подчёркивают валы кратеров. Тёмные моря на видимой стороне заполнила застывшая лава.",
+    facts: [
+      ["Радиус", "1 740 км"],
+      ["Оборот вокруг Земли", "Около 27 суток"],
+      ["Тип поверхности", "Каменистая"],
+    ],
+    source: "https://science.nasa.gov/moon/facts/",
+    model: "moon",
+    radius: 9.8,
+  },
+  {
+    id: "mars",
+    name: "Марс",
+    alias: "Mars / Sol IV",
+    type: "Каменистая планета",
+    category: "planet",
+    color: "#e9a170",
+    distance: "1,5 а.е.",
+    distanceLabel: "От Солнца, в среднем",
+    sector: "Солнечная система",
+    position: [14, 0.9, -5],
+    description:
+      "Чуть южнее экватора тянутся долины Маринер. Система каньонов пересекает почти четыре тысячи километров поверхности Марса.",
+    highlight:
+      "Проследите разломы с запада на восток. В другом ракурсе видна вершина Олимпа с несколькими вложенными кальдерами.",
+    facts: [
+      ["Радиус", "3 390 км"],
+      ["Сутки", "24,6 часа"],
+      ["Год", "687 земных суток"],
+    ],
+    source: "https://science.nasa.gov/mars/facts/",
+    model: "mars",
+    radius: 9.8,
+  },
+  {
+    id: "jupiter",
+    name: "Юпитер",
+    alias: "Jupiter / Sol V",
+    type: "Газовый гигант",
+    category: "planet",
+    color: "#f6cc94",
+    distance: "5,2 а.е.",
+    distanceLabel: "От Солнца, в среднем",
+    sector: "Солнечная система",
+    position: [1, 0.7, 10],
+    description:
+      "В соседних поясах облака движутся в разные стороны. На границах струй возникают вихри, некоторые живут столетиями.",
+    highlight:
+      "В южном полушарии найдите Большое Красное Пятно. Под ним тянется цепочка небольших белых овалов.",
+    facts: [
+      ["Радиус", "69 911 км"],
+      ["Сутки", "9,9 часа"],
+      ["Год", "Около 12 земных лет"],
+    ],
+    source: "https://science.nasa.gov/jupiter/facts/",
+    model: "jupiter",
+    radius: 9.6,
+  },
+  {
+    id: "neptune",
+    name: "Нептун",
+    alias: "Neptune / Sol VIII",
+    type: "Ледяной гигант",
+    category: "planet",
+    color: "#8bc8ed",
+    distance: "30 а.е.",
+    distanceLabel: "От Солнца, в среднем",
+    sector: "Солнечная система",
+    position: [0, 1.4, -30],
+    description:
+      "В 1989 году «Вояджер-2» увидел на Нептуне Большое Тёмное Пятно. Позднее этот вихрь исчез. В атласе показан его возможный облик.",
+    highlight:
+      "К северу от тёмного овала заметны тонкие светлые облака. Ветры на Нептуне разгоняют облака метанового льда до 2 000 км/ч и быстрее.",
+    facts: [
+      ["Диаметр по экватору", "49 528 км"],
+      ["Сутки", "Около 16 часов"],
+      ["Год", "Около 165 земных лет"],
+    ],
+    source: "https://science.nasa.gov/neptune/facts/",
+    model: "neptune",
+    radius: 9.8,
+  },
 ];
 
+export const solarRoute = ["sun", "moon", "mars", "jupiter", "saturn", "neptune"];
+export const atlasOrder = [...solarRoute, "proxima", "pleiades", "orion", "crab", "eagle", "sgr-a"];
 export const discoveryRoute = ["sun", "saturn", "orion", "crab", "sgr-a"];
 export const getObject = (id) => objects.find((object) => object.id === id);
 export function filterObjects(query, category = "all") {
   const text = query.trim().toLocaleLowerCase("ru");
   return objects.filter(
     (object) =>
-      (category === "all" || object.category === category) &&
+      (category === "all" ||
+        object.category === category ||
+        (category === "solar" && solarRoute.includes(object.id))) &&
       `${object.name} ${object.alias} ${object.type} ${object.sector}`
         .toLocaleLowerCase("ru")
         .includes(text),

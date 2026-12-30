@@ -22,9 +22,7 @@ export class SpaceScene {
       scene.renderer.compileAsync(scene.transit, scene.blackHoleCamera),
       scene.renderer.compileAsync(scene.scene, scene.camera),
     ]);
-    scene.renderObject();
-    scene.lastFrame = scene.fpsStart = performance.now();
-    scene.renderer.setAnimationLoop((now) => scene.frame(now));
+
     return scene;
   }
 
@@ -130,14 +128,11 @@ export class SpaceScene {
         "Графический контекст потерян. Нажмите «Попробовать снова», чтобы восстановить карту.",
       );
     });
-    this.lastFrame = performance.now();
-    this.fpsStart = this.lastFrame;
+    this.lastFrame = this.fpsStart = performance.now();
     this.frames = 0;
+    this.paused = true;
     this.visibilityHandler = () => {
-      this.lastFrame = performance.now();
-      this.fpsStart = this.lastFrame;
-      this.frames = 0;
-      this.renderer.setAnimationLoop(document.hidden ? null : (now) => this.frame(now));
+      if (!this.paused) this.resume();
     };
     document.addEventListener("visibilitychange", this.visibilityHandler);
     this.motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
@@ -154,6 +149,17 @@ export class SpaceScene {
       if (event.matches && this.flight) this.finishFlight();
     };
     this.motionQuery.addEventListener("change", this.motionHandler);
+  }
+
+  pause() {
+    this.paused = true;
+    this.renderer.setAnimationLoop(null);
+  }
+  resume() {
+    this.paused = false;
+    this.lastFrame = this.fpsStart = performance.now();
+    this.frames = 0;
+    this.renderer.setAnimationLoop(document.hidden ? null : (now) => this.frame(now));
   }
 
   mapDistance() {
@@ -342,7 +348,7 @@ export class SpaceScene {
     const task = blackHole
       ? this.renderer.compileAsync(this.blackHoleScene, this.blackHoleCamera)
       : this.renderer.compileAsync(model, this.camera, this.scene);
-    task
+    entry.done = Promise.all([task, model.userData.ready])
       .then(() => {
         if (this.disposed) return;
         model.traverse((child) => {
@@ -354,7 +360,11 @@ export class SpaceScene {
         });
         entry.ready = true;
       })
-      .catch(this.callbacks.onError.bind(null, "Не удалось подготовить объект."));
+      .catch((error) => {
+        console.error(error);
+        entry.ready = true;
+        this.callbacks.onError("Не удалось загрузить модель. Проверьте соединение.");
+      });
     return entry;
   }
 

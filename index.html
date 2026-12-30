@@ -11,42 +11,47 @@
     <title>Stellar Cartography</title>
     <link rel="preload" as="image" href="./assets/milky-way.webp" />
     <link rel="preload" as="image" href="./assets/deep.webp" />
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=atlas3" />
-    <link rel="stylesheet" href="./style.css?v=atlas3" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=dial6" />
+    <link rel="stylesheet" href="./style.css?v=dial6" />
     <script type="importmap">
       {
         "imports": {
-          "./src/glyphs.js": "./src/glyphs.js?v=atlas3",
-          "./src/saturn.js": "./src/saturn.js?v=atlas3",
-          "./src/views.js": "./src/views.js?v=atlas3",
+          "./src/worlds.js": "./src/worlds.js?v=dial6",
+          "./src/catalog.js": "./src/catalog.js?v=dial6",
+          "./src/glyphs.js": "./src/glyphs.js?v=dial6",
+          "./src/saturn.js": "./src/saturn.js?v=dial6",
+          "./src/views.js": "./src/views.js?v=dial6",
           "three": "./vendor/three.module.js",
-          "./src/intro.js": "./src/intro.js?v=atlas3",
-          "./src/state.js": "./src/state.js?v=atlas3",
-          "./src/scene.js": "./src/scene.js?v=atlas4",
-          "./src/models.js": "./src/models.js?v=atlas3",
-          "./src/transit.js": "./src/transit.js?v=atlas4",
-          "./src/nebula.js": "./src/nebula.js?v=atlas3"
+          "./src/intro.js": "./src/intro.js?v=dial6",
+          "./src/state.js": "./src/state.js?v=dial6",
+          "./src/scene.js": "./src/scene.js?v=dial6",
+          "./src/models.js": "./src/models.js?v=dial6",
+          "./src/transit.js": "./src/transit.js?v=dial6",
+          "./src/nebula.js": "./src/nebula.js?v=dial6"
         }
       }
     </script>
-    <link rel="modulepreload" href="./src/scene.js?v=atlas4" />
+    <link rel="modulepreload" href="./app.js?v=dial6" />
+    <link rel="modulepreload" href="./src/intro.js?v=dial6" />
+    <link rel="modulepreload" href="./src/glyphs.js?v=dial6" />
+    <link rel="modulepreload" href="./src/scene.js?v=dial6" />
     <link rel="modulepreload" href="./vendor/three.module.js" />
     <link rel="modulepreload" href="./vendor/three.core.js" />
   </head>
   <body data-mode="map">
     <dialog id="intro" aria-labelledby="intro-title">
-      <canvas id="glyph-rain" aria-hidden="true"></canvas>
+      <div class="inscription" aria-hidden="true"></div>
       <h1 id="intro-title">Stellar Cartography</h1>
       <button id="intro-skip" autofocus>Пропустить</button>
     </dialog>
     <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg?v=atlas3" alt="" />
+        <img src="./assets/favicon.svg?v=dial6" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
         <button id="map-nav">Карта</button>
-        <button id="catalog-nav">Каталог</button>
+        <button id="catalog-nav"><span data-icon="search"></span>Каталог</button>
         <button id="route-nav">Маршрут<b id="route-count" hidden></b></button>
         <button id="journal-nav">Журнал</button>
       </nav>
@@ -126,7 +131,13 @@
     </main>
     <footer>
       <div class="insignia"><i></i><span id="detail-sigil"></span><i></i></div>
-      <h2 id="detail-name"></h2>
+      <h2 id="detail-name" aria-live="polite"></h2>
+      <button id="previous-object" class="sibling" aria-keyshortcuts="ArrowLeft">
+        <span data-icon="back"></span><img alt="" /><span class="sibling-name"></span>
+      </button>
+      <button id="next-object" class="sibling" aria-keyshortcuts="ArrowRight">
+        <span data-icon="arrow"></span><img alt="" /><span class="sibling-name"></span>
+      </button>
       <div class="distance">
         <span id="detail-type"></span><i></i><span id="detail-distance"></span>
         <span id="distance-label"></span>
@@ -144,19 +155,23 @@
     <dialog id="catalog" aria-labelledby="catalog-title">
       <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
       <h2 id="catalog-title">Каталог</h2>
-      <input
-        type="search"
-        id="search"
-        placeholder="Название или номер, например M42"
-        aria-label="Найти объект"
-        autofocus
-      />
-      <div id="filters">
+      <label class="search-box"
+        ><span data-icon="search"></span>
+        <input
+          type="search"
+          id="search"
+          placeholder="Название или номер, например M42"
+          aria-label="Найти объект"
+          autofocus
+        />
+      </label>
+      <div id="filters" role="group" aria-label="Показать в каталоге">
         <button data-filter="all" aria-pressed="true">Все</button>
-        <button data-filter="star" aria-pressed="false">Звёзды</button>
-        <button data-filter="planet" aria-pressed="false">Планеты</button>
+        <button data-filter="solar" aria-pressed="false">Солнечная система</button
+        ><button data-filter="star" aria-pressed="false">Звёзды</button>
+
         <button data-filter="nebula" aria-pressed="false">Туманности</button>
-        <button data-filter="blackhole" aria-pressed="false">Чёрные дыры</button>
+        <button data-filter="blackhole" aria-pressed="false">Центр</button>
       </div>
       <div id="object-list"></div>
       <p id="empty-search" hidden>Совпадений нет. Проверьте название или выберите "Все"</p>
@@ -167,7 +182,8 @@
       <p id="route-summary"></p>
       <div id="route-list"></div>
       <div class="dialog-actions">
-        <button id="tour">Пять остановок до центра</button>
+        <button id="solar-tour">Солнечная система</button
+        ><button id="tour">Пять остановок до центра</button>
         <button id="clear-route">Очистить</button>
         <button class="primary" id="depart">В путь</button>
       </div>
@@ -193,6 +209,10 @@
         <div>
           <dt>Добавить или убрать остановку</dt>
           <dd>Shift + клик</dd>
+        </div>
+        <div>
+          <dt>Соседний объект</dt>
+          <dd>Стрелки влево и вправо</dd>
         </div>
         <div>
           <dt>Открыть каталог</dt>
@@ -242,6 +262,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js?v=atlas3"></script>
+    <script type="module" src="./app.js?v=dial6"></script>
   </body>
 </html>

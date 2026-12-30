@@ -1,5 +1,5 @@
 <h1 align="center">Stellar Cartography</h1>
-<p align="center">A rotating chart of the Milky Way with eight objects to explore in 3D</p>
+<p align="center">A rotating chart of the Milky Way with twelve objects to explore in 3D</p>
 
 <p align="center">
   <a href="https://vincere-mori.github.io/stellar-cartography/"><strong>Open the atlas</strong></a>
@@ -10,6 +10,20 @@
 [![Milky Way chart](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
 ## Where to look
+
+Look for the central peak in the Moon’s [Tycho crater](https://vincere-mori.github.io/stellar-cartography/#moon/tycho), then follow the cliffs along [Valles Marineris](https://vincere-mori.github.io/stellar-cartography/#mars/valleys) on Mars.
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#moon/tycho"><img src="docs/moon.jpg" alt="Tycho crater" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#mars/valleys"><img src="docs/mars.jpg" alt="Valles Marineris" width="49%"></a>
+</p>
+
+Compare Jupiter’s [Great Red Spot](https://vincere-mori.github.io/stellar-cartography/#jupiter/storm) with the white ovals to its south. On Neptune, follow the bright clouds along the [dark vortex](https://vincere-mori.github.io/stellar-cartography/#neptune/storm).
+
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#jupiter/storm"><img src="docs/jupiter.jpg" alt="The Great Red Spot" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#neptune/full"><img src="docs/neptune.jpg" alt="Neptune" width="49%"></a>
+</p>
 
 Hover over a glyph to pause the map. Double-click it to visit an object. On a phone, tap a glyph and choose **Открыть**. The interface is in Russian.
 
@@ -45,6 +59,8 @@ Choose a view below the name, then copy the URL to share that angle. Search **К
 
 ## A course of your own
 
+Use the plus sign beside an object in the catalog to add a stop. The route menu also has a six-stop tour of the Solar System from the Sun to Neptune.
+
 **Shift + click** adds a stop. On a phone, select a marker and tap **В маршрут**. Open **Маршрут** to reorder the stops and choose **В путь** to depart. An empty route also offers a five-stop trip from the Sun to the galactic centre.
 
 Press **Enter** after arrival to move to the next stop. Cancelling a flight keeps the stop in the queue. The browser remembers the route and journal.
@@ -55,12 +71,15 @@ Press **Enter** after arrival to move to the next stop. Cancelling a flight keep
 | --- | --- |
 | Double-click a marker | Fly directly to it |
 | Drag, wheel or pinch | Orbit and zoom |
+| Left / Right | Select a neighbour on the chart or fly to it from orbit |
 | Enter / Esc | Fly or skip / cancel or return |
 | / | Search the catalog |
 | 0 / H | Reset camera / hide controls |
 | P | Save a PNG from orbit |
 
-Distances are approximate and measured from Earth, except for Saturn's mean distance from the Sun. The celestial objects are procedural models. Positions on the chart, proportions, colours and travel times are illustrative. Open the help menu to replay the falling glyphs.
+The Moon uses LROC colour and LOLA elevation data from [NASA / GSFC, CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) (Ernie Wright). Mars uses the [USGS, Viking MDIM 2.1](https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m) mosaic. Jupiter and Neptune have procedural cloud bands. Their storms are illustrative.
+
+Planet distances are measured from the Sun. Other distances are measured from Earth. Positions on the chart, proportions, colours and travel times are illustrative. Open the help menu to replay the falling glyphs.
 
 ## Run locally
 
@@ -81,6 +100,13 @@ The [transit shader](src/transit.js) draws the trails between views. [Stellar su
 
 ```bash
 python scripts/sky.py
+```
+
+The finished maps and thumbnails are included. To rebuild them, put the three source files in one directory (`lroc_color_poles_4k.tif`, `ldem_16_uint.tif`, `mars_viking_mdim21_clrmosaic_1km.jpg`).
+
+```bash
+python scripts/terrain.py path/to/maps
+python scripts/clouds.py
 ```
 
 Tests use Node.js 22 or newer.

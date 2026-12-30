@@ -1,30 +1,52 @@
 import { inscription } from "./glyphs.js";
 
-export function startIntro() {
+export function startIntro(onReveal = () => {}) {
   const dialog = document.querySelector("#intro");
-  const canvas = document.querySelector("#glyph-rain");
+  const button = document.querySelector("#intro-skip");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let ready = false,
-    skipped = reduced,
-    finished = false;
   const events = new AbortController();
   const options = { signal: events.signal };
-  dialog.classList?.remove("ready");
+  let ready = false,
+    skipped = reduced,
+    done = false,
+    elapsed = false,
+    fade;
+  dialog.classList.remove("ready", "leaving");
+  button.textContent = "Пропустить";
+  button.disabled = false;
+  if (!reduced) inscription(dialog.querySelector(".inscription"));
   dialog.showModal();
-  const stop = canvas && !reduced ? inscription(canvas) : null;
-  const timer = setTimeout(skip, 2750);
-  function finish(force = false) {
-    if (finished || (!force && (!ready || !skipped))) return;
-    finished = true;
-    clearTimeout(timer);
+
+  function close() {
+    if (done) return;
+    done = true;
     events.abort();
-    stop?.();
+    clearTimeout(timer);
+    clearTimeout(fade);
     dialog.close();
   }
+
+  function reveal() {
+    if (!ready || done || (!skipped && !elapsed)) return;
+    if (!fade) onReveal();
+    if (skipped) return close();
+    dialog.classList.add("leaving");
+    fade = setTimeout(close, 740);
+  }
+
   function skip() {
     skipped = true;
-    finish();
+    if (!ready) {
+      button.textContent = "Загружается карта";
+      button.disabled = true;
+    }
+    reveal();
   }
+
+  const timer = setTimeout(() => {
+    elapsed = true;
+    reveal();
+  }, 5450);
   dialog.addEventListener(
     "cancel",
     (event) => {
@@ -36,7 +58,7 @@ export function startIntro() {
   dialog.addEventListener(
     "keydown",
     (event) => {
-      if (event.key === "Enter") {
+      if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         skip();
       }
@@ -44,15 +66,14 @@ export function startIntro() {
     },
     options,
   );
-  document.querySelector("#intro-skip").addEventListener("click", skip, options);
+  button.addEventListener("click", skip, options);
+
   return {
     ready() {
       ready = true;
-      dialog.classList?.add("ready");
-      finish();
+      dialog.classList.add("ready");
+      reveal();
     },
-    fail() {
-      finish(true);
-    },
+    fail: close,
   };
 }

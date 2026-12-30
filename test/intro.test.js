@@ -8,6 +8,8 @@ function setup(t, reduced = false) {
   let timerId = 0;
   const dialog = {
     open: false,
+    classList: { add() {}, remove() {} },
+    querySelector: () => null,
     handlers: {},
     showModal() {
       this.open = true;
@@ -46,9 +48,11 @@ function setup(t, reduced = false) {
     return timerId;
   });
   t.mock.method(globalThis, "clearTimeout", (id) => timers.delete(id));
-  const intro = startIntro();
+  let reveals = 0;
+  const intro = startIntro(() => reveals++);
   return {
     intro,
+    reveals: () => reveals,
     dialog,
     skip: () => skip(),
     advance(ms) {
@@ -62,11 +66,12 @@ function setup(t, reduced = false) {
   };
 }
 
-test("intro closes automatically only after both loading and the short sequence finish", (t) => {
+test("intro closes automatically only after both loading and the sequence finish", (t) => {
   const view = setup(t);
-  view.advance(3000);
+  view.advance(6500);
   assert.equal(view.dialog.open, true);
   view.intro.ready();
+  view.advance(750);
   assert.equal(view.dialog.open, false);
 });
 
@@ -94,8 +99,38 @@ test("renderer failure dismisses the intro so the error remains accessible", (t)
 test("the glyph animation finishes automatically after the map is ready", (t) => {
   const view = setup(t);
   view.intro.ready();
-  view.advance(1500);
+  view.advance(5400);
   assert.equal(view.dialog.open, true);
-  view.advance(1300);
+  view.advance(100);
+  assert.equal(view.dialog.open, true);
+  view.advance(750);
+  assert.equal(view.dialog.open, false);
+});
+
+test("the render loop starts once, even when skipping during the fade", (t) => {
+  const view = setup(t);
+  view.intro.ready();
+  view.advance(5100);
+  assert.equal(view.reveals(), 0);
+  view.advance(400);
+  assert.equal(view.reveals(), 1);
+  view.skip();
+  view.advance(2000);
+  assert.equal(view.reveals(), 1);
+  assert.equal(view.dialog.open, false);
+});
+
+test("cancelling the loader waits for the map before revealing it", (t) => {
+  const view = setup(t);
+  let cancelled = false;
+  view.dialog.handlers.cancel({
+    preventDefault() {
+      cancelled = true;
+    },
+  });
+  assert.equal(cancelled, true);
+  assert.equal(view.reveals(), 0);
+  view.intro.ready();
+  assert.equal(view.reveals(), 1);
   assert.equal(view.dialog.open, false);
 });

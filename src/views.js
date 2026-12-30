@@ -1,5 +1,30 @@
 // координаты камеры и точки наблюдения до наклона оси объекта
+function globe(slug, title, longitude, latitude, distance) {
+  const lat = (latitude * Math.PI) / 180;
+  const lon = (longitude * Math.PI) / 180;
+  const radius = distance * Math.cos(lat);
+  return [slug, title, [radius * Math.sin(lon), distance * Math.sin(lat), radius * Math.cos(lon)]];
+}
+
 export const views = {
+  moon: [
+    globe("seas", "Моря", -10, 23, 3.48),
+    globe("tycho", "Тихо", -11.4, -43.3, 3.4),
+    globe("limb", "Кратеры", 43, 9, 3.08),
+  ],
+  mars: [
+    globe("valleys", "Долины Маринер", 14, -12, 3.31),
+    globe("olympus", "Олимп", -52, 18.6, 3.27),
+  ],
+  jupiter: [
+    globe("storm", "Красное пятно", 12, -20.7, 3.78),
+    globe("pearls", "Белые овалы", -10, -33, 3.24),
+    globe("bands", "Пояса", -29, 12, 3.64),
+  ],
+  neptune: [
+    globe("storm", "Тёмное пятно", 12, -21.6, 3.74),
+    globe("clouds", "Облака", -12, 29, 3.22),
+  ],
   saturn: [
     ["rings", "Кольца", [-4.36, 1.06, 1.42], [-3.77, 0, 0]],
     ["north", "Северный полюс", [0, 3.72, 0.095]],

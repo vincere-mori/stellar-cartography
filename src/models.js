@@ -1,3 +1,4 @@
+import { makeWorld } from "./worlds.js";
 import { makeStar } from "./stars.js";
 import { shapes } from "./glyphs.js";
 import * as THREE from "three";
@@ -147,7 +148,7 @@ export async function makeGalaxy() {
   const color = new THREE.Color(),
     dust = [new THREE.Color("#b2889e"), new THREE.Color("#628c96")];
   for (let i = 0; i < 39000; i++) {
-    if (i && i % 6000 === 0) await new Promise(requestAnimationFrame);
+    if (i && i % 6000 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
     const bulge = i < 5200;
     const r = bulge ? Math.pow(random(), 1.4) * 9 : 3 + Math.pow(random(), 0.75) * 37;
     const arm = i % 4;
@@ -409,6 +410,7 @@ export function makeObject(object) {
       glow,
     );
   if (object.model === "saturn") return makeSaturn(randomGenerator(603), noiseGLSL);
+  if (object.category === "planet" || object.category === "moon") return makeWorld(object.model);
   if (object.model === "blackhole") return new THREE.Group();
   return makeNebula(object.model);
 }

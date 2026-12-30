@@ -1,6 +1,13 @@
 import { glyph } from "./src/glyphs.js";
 import { views, parseView } from "./src/views.js";
-import { objects, getObject, filterObjects, discoveryRoute } from "./src/catalog.js";
+import {
+  objects,
+  getObject,
+  filterObjects,
+  discoveryRoute,
+  atlasOrder,
+  solarRoute,
+} from "./src/catalog.js";
 import {
   createState,
   selectObject,
@@ -33,7 +40,7 @@ let scene,
   audioContext,
   soundEnabled = false;
 fillIcons();
-const intro = startIntro();
+const intro = startIntro(() => scene.resume());
 
 function toast(message) {
   $("#toast").textContent = message;
@@ -101,6 +108,12 @@ function renderLabels(points, width, height) {
     const button = labels.get(id);
     if (button.hidden === visible) button.hidden = !visible;
   }
+  const sizes = new Map();
+  for (const { id, visible } of points) {
+    if (!visible) continue;
+    const button = labels.get(id);
+    sizes.set(id, [button.querySelector("span").offsetWidth / 2, button.offsetHeight / 2]);
+  }
   const used = [];
   const priority = (id) => (id === state.selected ? 2 : id === origin() ? 1 : 0);
   points.sort((a, b) => priority(b.id) - priority(a.id));
@@ -108,9 +121,9 @@ function renderLabels(points, width, height) {
     const button = labels.get(id);
     if (!visible) continue;
     const name = button.querySelector("span");
-    const half = name.offsetWidth / 2;
+    const [half, offset] = sizes.get(id);
     const cx = Math.max(half + 5, Math.min(width - half - 5, x));
-    const offset = button.offsetHeight / 2;
+
     const bottom = height - (width <= 760 && height > width ? 54 : height < 500 ? 30 : 67);
     const below = y + offset;
     const above = y - offset - 22;
@@ -141,9 +154,18 @@ function row(id) {
 }
 
 function renderCatalog() {
-  const visible = filterObjects($("#search").value, filter);
-  $("#object-list").innerHTML = visible.map((o) => row(o.id)).join("");
+  const visible = filterObjects($("#search").value, filter).sort(
+    (a, b) => atlasOrder.indexOf(a.id) - atlasOrder.indexOf(b.id),
+  );
+  $("#object-list").innerHTML = visible
+    .map((o) => {
+      const inRoute = state.route.includes(o.id);
+      const label = inRoute ? "Убрать из маршрута" : "В маршрут";
+      return `<div class="catalog-entry">${row(o.id)}<button class="add-stop" aria-label="${label} - ${o.name}" title="${label}" aria-pressed="${inRoute}" data-stop="${o.id}">${icon(inRoute ? "minus" : "plus")}</button></div>`;
+    })
+    .join("");
   $("#empty-search").hidden = visible.length > 0;
+  $("#object-list").scrollTop = 0;
 }
 
 function markView(index) {
@@ -178,6 +200,23 @@ function resetView() {
   else scene?.resetView();
 }
 
+function neighbor(step) {
+  return atlasOrder[
+    (atlasOrder.indexOf(state.selected) + step + atlasOrder.length) % atlasOrder.length
+  ];
+}
+
+function browse(step) {
+  if (!scene || state.mode === "flight") return;
+  if (state.mode === "map") {
+    select(neighbor(step));
+    scene.resetView();
+  } else launch(false, neighbor(step));
+}
+
+$("#previous-object").onclick = () => browse(-1);
+$("#next-object").onclick = () => browse(1);
+
 function syncUI() {
   const object = getObject(state.selected);
   const orbit = state.mode === "orbit";
@@ -191,6 +230,16 @@ function syncUI() {
   $("#return-map").hidden = !flight;
   $("#map-nav").setAttribute("aria-current", state.mode === "map" ? "page" : "false");
   $("#detail-name").textContent = object.name;
+  for (const step of [-1, 1]) {
+    const target = getObject(neighbor(step));
+    const button = $(step < 0 ? "#previous-object" : "#next-object");
+    button.setAttribute(
+      "aria-label",
+      (step < 0 ? "Предыдущий объект" : "Следующий объект") + " - " + target.name,
+    );
+    button.querySelector(".sibling-name").textContent = target.name;
+    button.querySelector("img").src = picture(target.id);
+  }
   $("#detail-type").textContent = object.type;
   $("#detail-distance").textContent = object.distance;
   $("#distance-label").textContent = object.distanceLabel.replace("От", "от");
@@ -242,11 +291,12 @@ function goMap() {
   syncUI();
 }
 
-function launch(followRoute = false) {
+function launch(followRoute = false, destination = null) {
   if (!scene) return;
   if (state.mode === "flight") return scene.finishFlight();
-  if (state.mode === "orbit" && !state.route.length) return goMap();
-  if ((followRoute || state.mode === "orbit") && state.route.length)
+  if (destination) selectObject(state, destination);
+  else if (state.mode === "orbit" && !state.route.length) return goMap();
+  else if ((followRoute || state.mode === "orbit") && state.route.length)
     selectObject(state, state.route[0]);
   if (!startFlight(state)) return;
   history.replaceState(null, "", "#" + state.selected);
@@ -275,7 +325,7 @@ function renderRoute() {
   const count = state.route.length;
   $("#route-summary").textContent = count
     ? "После каждой остановки нажмите Enter, чтобы лететь дальше."
-    : "Выберите объект на карте и нажмите «В маршрут» или загрузите готовый путь от Солнца до Стрельца A*.";
+    : "Добавляйте остановки знаком плюс в каталоге или выберите готовый маршрут.";
   $("#route-list").innerHTML = state.route
     .map(
       (id, i) =>
@@ -287,7 +337,7 @@ function renderRoute() {
     </div>`,
     )
     .join("");
-  $("#tour").hidden = !!count;
+  $("#solar-tour").hidden = $("#tour").hidden = !!count;
   $("#depart").hidden = $("#clear-route").hidden = !count;
 }
 
@@ -305,8 +355,8 @@ $("#route-list").onclick = (event) => {
   const replacement = $(`[data-id="${id}"] [data-move="${action}"]:enabled`);
   (replacement || $("#route-list button:enabled") || $("#tour")).focus();
 };
-$("#tour").onclick = () => {
-  state.route = [...discoveryRoute];
+$("#solar-tour").onclick = $("#tour").onclick = (event) => {
+  state.route = [...(event.currentTarget.id === "tour" ? discoveryRoute : solarRoute)];
   saveRoute();
   $("#depart").focus();
 };
@@ -342,7 +392,12 @@ async function init() {
     selectObject(state, location.hash.slice(1) || state.route[0]);
     openViewLink();
     syncUI();
-    await new Promise(requestAnimationFrame);
+    if (state.mode === "orbit") {
+      await scene.warm(getObject(state.selected)).done;
+      if (scene.motion) scene.advance(1);
+    }
+    scene.frame(performance.now());
+    document.body.classList.add("booted");
     intro.ready();
   } catch (error) {
     console.error(error);
@@ -361,6 +416,7 @@ function openCatalog() {
   if (cinematic) toggleCinema();
   renderCatalog();
   $("#catalog").showModal();
+  $("#search").focus();
   $("#search").select();
 }
 
@@ -381,6 +437,15 @@ $("#filters").onclick = (event) => {
   renderCatalog();
 };
 $("#object-list").onclick = $("#journal-list").onclick = (event) => {
+  const stop = event.target.closest("[data-stop]");
+  if (stop) {
+    const pos = $("#object-list").scrollTop;
+    changeRoute(stop.dataset.stop);
+    renderCatalog();
+    $("#object-list").scrollTop = pos;
+    $('[data-stop="' + stop.dataset.stop + '"]').focus({ preventScroll: true });
+    return;
+  }
   const button = event.target.closest("[data-object]");
   if (!button) return;
   button.closest("dialog").close();
@@ -406,15 +471,17 @@ $("#exit-cinema").addEventListener("click", toggleCinema);
 $("#quality").addEventListener("change", (event) => scene?.setQuality(event.target.value));
 $("#replay").onclick = () => {
   $("#help-dialog").close();
-  startIntro().ready();
+  scene.pause();
+  startIntro(() => scene.resume()).ready();
 };
 $("#retry").addEventListener("click", () => location.reload());
 $("#help-button").addEventListener("click", () => $("#help-dialog").showModal());
 $("#object-info").addEventListener("click", () => {
   const object = getObject(state.selected);
   $("#object-dialog-content").innerHTML =
-    `<h2 id="object-dialog-title">${object.name}</h2><span class="object-type">${object.type}</span><p class="description">${object.description}</p><dl class="facts">${[[object.distanceLabel, object.distance], ...object.facts].map(([label, value]) => `<div class="fact"><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl><div class="field-note"><span class="eyebrow">На что посмотреть</span><p>${object.highlight}</p></div><a class="source-link" href="${object.source}" target="_blank" rel="noopener noreferrer">Об объекте на NASA ${icon("external")}</a><p class="science-note">Масштаб модели условный.</p>`;
+    `<div class="plate"><img alt="" src="${picture(object.id)}"><div class="insignia"><i></i>${glyph(objects.indexOf(object))}<i></i></div></div><h2 id="object-dialog-title">${object.name}</h2><span class="object-type">${object.type}</span><p class="description">${object.description}</p><dl class="facts">${[[object.distanceLabel, object.distance], ...object.facts].map(([label, value]) => `<div class="fact"><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl><div class="field-note"><span class="eyebrow">На что посмотреть</span><p>${object.highlight}</p></div><a class="source-link" href="${object.source}" target="_blank" rel="noopener noreferrer">Об объекте на NASA ${icon("external")}</a><p class="science-note">Масштаб модели условный.</p>`;
   $("#object-dialog").showModal();
+  $("#object-dialog").scrollTop = 0;
 });
 $("#journal-nav").onclick = () => {
   $("#journal-summary").textContent = state.visited.length
@@ -475,6 +542,7 @@ document.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (key === "escape") cinematic ? toggleCinema() : goMap();
   else if ((key === "h" || key === "р") && state.mode !== "flight") toggleCinema();
+  else if (key === "arrowright" || key === "arrowleft") browse(key === "arrowleft" ? -1 : 1);
   else if (key === "/") openCatalog();
   else if (key === "enter" && !event.target.closest("button,a")) launch();
   else if (key === "-" || key === "_") scene?.zoom(1.25);

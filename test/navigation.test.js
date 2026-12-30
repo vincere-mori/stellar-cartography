@@ -1,7 +1,14 @@
 import { views, parseView } from "../src/views.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { objects, filterObjects, discoveryRoute, getObject } from "../src/catalog.js";
+import {
+  atlasOrder,
+  solarRoute,
+  objects,
+  filterObjects,
+  discoveryRoute,
+  getObject,
+} from "../src/catalog.js";
 import {
   createState,
   selectObject,
@@ -82,7 +89,7 @@ test("search combines type filters with Russian names, Latin aliases and catalog
   );
   assert.equal(filterObjects("Saturn", "nebula").length, 0);
   assert.equal(filterObjects("missing").length, 0);
-  assert.equal(filterObjects("").length, 8);
+  assert.equal(filterObjects("").length, 12);
 });
 
 test("journal survives a round-trip and rejects stale, repeated and corrupt data", () => {
@@ -121,9 +128,20 @@ test("every destination has a unique identity, a local model and a primary sourc
   assert.equal(new Set(objects.map((x) => x.id)).size, objects.length);
   for (const object of objects) {
     assert.ok(
-      ["sun", "saturn", "proxima", "pleiades", "orion", "crab", "eagle", "blackhole"].includes(
-        object.model,
-      ),
+      [
+        "sun",
+        "saturn",
+        "proxima",
+        "pleiades",
+        "orion",
+        "crab",
+        "eagle",
+        "blackhole",
+        "mars",
+        "moon",
+        "jupiter",
+        "neptune",
+      ].includes(object.model),
     );
     assert.ok(new URL(object.source).hostname.endsWith("nasa.gov"));
     assert.ok(object.position.length === 3 && object.position.every(Number.isFinite));
@@ -189,4 +207,18 @@ test("opening a shared view preserves the current route", () => {
   assert.equal(state.mode, "orbit");
   assert.deepEqual(state.visited, ["saturn"]);
   assert.deepEqual(state.route, ["saturn", "orion"]);
+});
+
+test("every object appears once in the browser and the solar tour matches the filter", () => {
+  assert.deepEqual([...atlasOrder].sort(), objects.map((o) => o.id).sort());
+  assert.deepEqual(
+    filterObjects("", "solar")
+      .map((o) => o.id)
+      .sort(),
+    [...solarRoute].sort(),
+  );
+  assert.deepEqual(
+    filterObjects("Luna").map((o) => o.id),
+    ["moon"],
+  );
 });
