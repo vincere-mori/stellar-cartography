@@ -21,13 +21,13 @@ export function startFlight(state) {
   state.mode = "flight";
   return true;
 }
-export function arrive(state) {
+export function arrive(state, consumeStop = true) {
   if (state.mode !== "flight" || !getObject(state.flightTarget)) return false;
   state.arrived = state.flightTarget;
   state.selected = state.flightTarget;
   state.flightTarget = null;
   state.mode = "orbit";
-  if (state.route[0] === state.arrived) state.route.shift();
+  if (consumeStop && state.route[0] === state.arrived) state.route.shift();
   state.visited = state.visited.filter((id) => id !== state.arrived);
   state.visited.push(state.arrived);
   return true;

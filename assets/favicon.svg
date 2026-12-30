@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#ffb44a">
-  <path d="M32 1 37 25 58 32 37 36 32 62 27 36 6 32 27 25Z"/>
-  <path d="M27 8a24 24 0 0 0-19 19l5-2A20 20 0 0 1 26 13Zm10 0a24 24 0 0 1 19 19l-5-2a20 20 0 0 0-13-12ZM8 36a24 24 0 0 0 19 19l-1-5a20 20 0 0 1-13-13Zm48 0a24 24 0 0 1-19 19l1-5a20 20 0 0 0 13-13Z"/>
-  <path fill="#fff0cf" d="m32 21 3 10-3 10-3-10zM11 10l11 8-3 3zm42 0L42 18l3 3zM11 53l11-8-3-3zm42 0L42 45l3-3z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#dfc790" stroke-width="1.6">
+<circle cx="32" cy="32" r="23" stroke-dasharray="32 4" transform="rotate(5 32 32)"/>
+<path d="M32 2 41 32 32 62 23 32Z M2 32 32 22 62 32 32 42Z M14 14 50 50M14 50 50 14" stroke-width="1"/>
+<path d="M32 12Q32 32 48 32Q32 32 32 52Q32 32 16 32Q32 32 32 12Z" fill="#b6f7e5"/>
+<circle cx="32" cy="32" r="10"/>
 </svg>

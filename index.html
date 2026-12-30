@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#101921" />
+    <meta name="theme-color" content="#03090e" />
     <meta
       name="description"
       content="Проложите маршрут по Млечному Пути и рассмотрите звёзды, Сатурн, туманности и Стрелец A* в 3D."
@@ -17,28 +17,27 @@
   </head>
   <body data-mode="map">
     <dialog id="intro" aria-labelledby="intro-title">
-      <img src="./assets/favicon.svg" width="64" height="64" alt="" />
+      <canvas id="glyph-rain" aria-hidden="true"></canvas>
       <h1 id="intro-title">Stellar Cartography</h1>
-      <div class="track"><i id="intro-progress"></i></div>
-      <p id="intro-status" role="status">Загрузка карты</p>
       <button id="intro-skip" autofocus>Пропустить</button>
     </dialog>
-    <header class="metal">
+    <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
         <img src="./assets/favicon.svg" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
-        <button id="map-nav"><span data-icon="galaxy"></span>Карта</button>
-        <button id="catalog-nav"><span data-icon="search"></span>Каталог</button>
-        <button id="route-nav">
-          <span data-icon="route"></span>Маршрут<b id="route-count" hidden></b>
-        </button>
-        <button id="journal-nav">
-          <span data-icon="journal"></span>Журнал<b id="journal-count"></b>
-        </button>
+        <button id="map-nav">Карта</button>
+        <button id="catalog-nav">Каталог</button>
+        <button id="route-nav">Маршрут<b id="route-count" hidden></b></button>
+        <button id="journal-nav">Журнал</button>
       </nav>
       <div class="utilities">
+        <button id="hangar" title="Осмотреть корабль Стриж" aria-label="Осмотреть корабль Стриж">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2 3 21l9-5 9 5Z M12 2v14M6 13l6-3 6 3" /></svg
+          ><span>Стриж</span>
+        </button>
         <button
           id="sound"
           data-icon="soundOff"
@@ -65,11 +64,9 @@
       <div id="labels" aria-label="Объекты на карте"></div>
       <div class="location hud">
         <button id="return-map"><span data-icon="back"></span>К карте</button>
-        <h1 id="view-title">Млечный Путь</h1>
-        <p id="view-subtitle"></p>
       </div>
       <button class="hud" id="next" hidden>
-        <span data-icon="route"></span><span id="next-name"></span><span data-icon="jump"></span>
+        <span id="next-name"></span><span data-icon="jump"></span>
       </button>
       <div class="tools hud" aria-label="Камера">
         <button
@@ -99,9 +96,7 @@
           aria-label="Сохранить снимок"
         ></button>
       </div>
-      <div class="legend hud">
-        <span class="current"></span>Корабль<span class="target"></span>Цель
-      </div>
+
       <div id="flight" hidden>
         <div id="flight-phase"></div>
         <strong id="flight-name"></strong>
@@ -116,34 +111,19 @@
       ></button>
       <div id="toast" role="status"></div>
     </main>
-    <footer class="metal">
-      <div class="rail" aria-hidden="true"><i></i><i></i></div>
-      <button id="hangar" title="Осмотреть корабль" aria-label="Осмотреть корабль Стриж">
-        <img src="./assets/strizh.png" alt="" />
-        <span><b>Стриж</b> SC-01</span>
-        <span data-icon="expand"></span>
-      </button>
-      <section class="readout">
-        <div class="portrait"><img id="portrait" alt="" /></div>
-        <div class="telemetry">
-          <div class="identity">
-            <h2 id="detail-name"></h2>
-            <span id="detail-type"></span>
-          </div>
-          <p id="detail-description"></p>
-          <div class="distance">
-            <span data-icon="location"></span><b id="detail-distance"></b
-            ><span id="distance-label"></span>
-          </div>
-        </div>
-      </section>
+    <footer>
+      <div class="insignia"><i></i><span id="detail-sigil"></span><i></i></div>
+      <h2 id="detail-name"></h2>
+      <div class="distance">
+        <span id="detail-type"></span><i></i><span id="detail-distance"></span>
+        <span id="distance-label"></span>
+      </div>
+      <div id="views" role="group" aria-label="Ракурсы объекта"></div>
       <div class="commands">
-        <button id="object-info"><span data-icon="info"></span>Данные</button>
+        <button id="object-info"><span data-icon="info"></span>Об объекте</button>
+        <button id="launch"><span id="launch-label">Открыть</span></button>
         <button id="queue">
           <span data-icon="plus"></span><span id="queue-label">В маршрут</span>
-        </button>
-        <button id="launch">
-          <span data-icon="jump"></span><span id="launch-label">Перелёт</span><kbd>Enter</kbd>
         </button>
       </div>
     </footer>
@@ -181,7 +161,7 @@
     </dialog>
     <dialog id="journal-dialog" aria-labelledby="journal-title">
       <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
-      <h2 id="journal-title">Бортовой журнал</h2>
+      <h2 id="journal-title">Журнал наблюдений</h2>
       <p id="journal-summary"></p>
       <div id="journal-list"></div>
     </dialog>
@@ -207,8 +187,8 @@
       <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
       <h2 id="help-title">Управление</h2>
       <p>
-        Выберите объект на карте. Двойной щелчок сразу отправит к нему корабль. На орбите потяните
-        за модель, чтобы её повернуть.
+        Двойной щелчок по знаку открывает объект. Выберите ракурс под названием или поверните модель
+        мышью. Для приближения используйте колесо или два пальца.
       </p>
       <dl>
         <div>
@@ -220,7 +200,7 @@
           <dd>/</dd>
         </div>
         <div>
-          <dt>Вылет или пропуск полёта</dt>
+          <dt>Открыть или пропустить полёт</dt>
           <dd>Enter</dd>
         </div>
         <div>
@@ -236,7 +216,7 @@
           <dd>0</dd>
         </div>
         <div>
-          <dt>Скрыть панели</dt>
+          <dt>Скрыть интерфейс</dt>
           <dd>H</dd>
         </div>
         <div>
@@ -253,6 +233,7 @@
         </select>
         <span id="fps"></span
       ></label>
+      <button id="replay">Повторить заставку</button>
       <p>
         Масштаб, расположение объектов и время перелёта условные. Расстояния в каталоге указаны от
         Земли или Солнца.

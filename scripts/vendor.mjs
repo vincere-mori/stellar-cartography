@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 
 await mkdir("vendor", { recursive: true });
 await mkdir("assets/fonts", { recursive: true });
@@ -20,6 +20,10 @@ for (const file of [
 await copyFile("node_modules/three/LICENSE", "vendor/THREE-LICENSE");
 for (const subset of ["latin", "cyrillic"]) {
   await copyFile(
+    `node_modules/@fontsource-variable/cormorant-garamond/files/cormorant-garamond-${subset}-wght-normal.woff2`,
+    `assets/fonts/cormorant-${subset}.woff2`,
+  );
+  await copyFile(
     `node_modules/@fontsource-variable/golos-text/files/golos-text-${subset}-wght-normal.woff2`,
     `assets/fonts/golos-${subset}.woff2`,
   );
@@ -33,4 +37,6 @@ await copyFile(
   "assets/fonts/GOLOS-LICENSE",
 );
 await copyFile("node_modules/@fontsource-variable/oswald/LICENSE", "assets/fonts/OSWALD-LICENSE");
+const license = await readFile("node_modules/@fontsource-variable/cormorant-garamond/LICENSE", "utf8");
+await writeFile("assets/fonts/CORMORANT-LICENSE", license.replace(/[ \t]+$/gm, ""));
 console.log("Local Three.js and fonts are ready.");

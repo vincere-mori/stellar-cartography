@@ -22,6 +22,7 @@
   },
   "homepage": "https://github.com/vincere-mori/stellar-cartography#readme",
   "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "^6.0.2",
     "@fontsource-variable/golos-text": "5.3.0",
     "@fontsource-variable/oswald": "5.3.0",
     "three": "0.186.0"

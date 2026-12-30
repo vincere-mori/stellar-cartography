@@ -1,3 +1,4 @@
+import { views, parseView } from "../src/views.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { objects, filterObjects, discoveryRoute, getObject } from "../src/catalog.js";
@@ -156,4 +157,36 @@ test("the journal keeps the current ship location last after a return visit", ()
   }
   assert.deepEqual(state.visited, ["saturn", "sun"]);
   assert.equal(state.visited.at(-1), state.arrived);
+});
+
+test("every camera link refers to a distinct view of a catalog object", () => {
+  for (const { id } of objects) {
+    assert.deepEqual(parseView("#" + id + "/full"), { id, index: 0 });
+    for (const [i, [slug, name, eye, focus = [0, 0, 0]]] of views[id].entries()) {
+      assert.deepEqual(parseView("#" + id + "/" + slug), { id, index: i + 1 });
+      assert.ok(name && eye.length === 3 && focus.length === 3);
+      assert.ok([...eye, ...focus].every(Number.isFinite));
+      assert.notDeepEqual(eye, focus);
+    }
+  }
+  for (const hash of [
+    "#saturn",
+    "#saturn/missing",
+    "#crab/rings",
+    "#__proto__/full",
+    "#eagle/tip/extra",
+  ]) {
+    assert.equal(parseView(hash), null);
+  }
+});
+
+test("opening a shared view preserves the current route", () => {
+  const state = createState();
+  state.route = ["saturn", "orion"];
+  selectObject(state, "saturn");
+  startFlight(state);
+  arrive(state, false);
+  assert.equal(state.mode, "orbit");
+  assert.deepEqual(state.visited, ["saturn"]);
+  assert.deepEqual(state.route, ["saturn", "orion"]);
 });

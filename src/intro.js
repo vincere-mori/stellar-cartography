@@ -1,51 +1,54 @@
-export function startIntro(count) {
+import { inscription } from "./glyphs.js";
+
+export function startIntro() {
   const dialog = document.querySelector("#intro");
-  const status = document.querySelector("#intro-status");
-  const progress = document.querySelector("#intro-progress");
+  const canvas = document.querySelector("#glyph-rain");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let ready = false,
     skipped = reduced,
     finished = false;
-  const timers = [];
-  const started = performance.now();
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  dialog.classList?.remove("ready");
   dialog.showModal();
+  const stop = canvas && !reduced ? inscription(canvas) : null;
+  const timer = setTimeout(skip, 2750);
   function finish(force = false) {
-    if (finished || (!force && (!ready || (!skipped && performance.now() - started < 650)))) return;
+    if (finished || (!force && (!ready || !skipped))) return;
     finished = true;
-    timers.forEach(clearTimeout);
+    clearTimeout(timer);
+    events.abort();
+    stop?.();
     dialog.close();
   }
   function skip() {
     skipped = true;
-    status.textContent = ready ? "Карта готова" : "Запуск 3D-карты...";
     finish();
   }
-  dialog.addEventListener("cancel", (event) => {
-    event.preventDefault();
-    skip();
-  });
-  dialog.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
+  dialog.addEventListener(
+    "cancel",
+    (event) => {
       event.preventDefault();
       skip();
-    }
-    event.stopPropagation();
-  });
-  document.querySelector("#intro-skip").addEventListener("click", skip);
-  ["Загрузка звёзд", "Рассчитываем курс", `В каталоге ${count} объектов`, "Карта готова"].forEach(
-    (line, i) => {
-      timers.push(
-        setTimeout(() => {
-          status.textContent = line;
-          progress.style.transform = `scaleX(${(i + 1) / 4})`;
-        }, i * 155),
-      );
     },
+    options,
   );
-  timers.push(setTimeout(() => finish(), 680));
+  dialog.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        skip();
+      }
+      event.stopPropagation();
+    },
+    options,
+  );
+  document.querySelector("#intro-skip").addEventListener("click", skip, options);
   return {
     ready() {
       ready = true;
+      dialog.classList?.add("ready");
       finish();
     },
     fail() {

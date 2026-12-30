@@ -22,8 +22,6 @@ function setup(t, reduced = false) {
   let skip;
   const nodes = {
     "#intro": dialog,
-    "#intro-status": { textContent: "" },
-    "#intro-progress": { style: {} },
     "#intro-skip": {
       addEventListener(name, handler) {
         skip = handler;
@@ -34,8 +32,7 @@ function setup(t, reduced = false) {
   const originalMedia = globalThis.matchMedia;
   globalThis.document = {
     querySelector: (selector) => nodes[selector],
-    querySelectorAll: () =>
-      Array.from({ length: 4 }, () => ({ classList: { add() {} } })),
+    querySelectorAll: () => Array.from({ length: 4 }, () => ({ classList: { add() {} } })),
     body: { classList: { add() {} } },
   };
   globalThis.matchMedia = () => ({ matches: reduced });
@@ -49,7 +46,7 @@ function setup(t, reduced = false) {
     return timerId;
   });
   t.mock.method(globalThis, "clearTimeout", (id) => timers.delete(id));
-  const intro = startIntro(8);
+  const intro = startIntro();
   return {
     intro,
     dialog,
@@ -91,5 +88,14 @@ test("renderer failure dismisses the intro so the error remains accessible", (t)
   const view = setup(t);
   view.intro.fail();
   view.advance(3000);
+  assert.equal(view.dialog.open, false);
+});
+
+test("the glyph animation finishes automatically after the map is ready", (t) => {
+  const view = setup(t);
+  view.intro.ready();
+  view.advance(1500);
+  assert.equal(view.dialog.open, true);
+  view.advance(1300);
   assert.equal(view.dialog.open, false);
 });

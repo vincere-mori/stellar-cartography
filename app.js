@@ -1,3 +1,5 @@
+import { glyph } from "./src/glyphs.js";
+import { views, parseView } from "./src/views.js";
 import { objects, getObject, filterObjects, discoveryRoute } from "./src/catalog.js";
 import {
   createState,
@@ -31,7 +33,7 @@ let scene,
   audioContext,
   soundEnabled = false;
 fillIcons();
-const intro = startIntro(objects.length);
+const intro = startIntro();
 
 function toast(message) {
   $("#toast").textContent = message;
@@ -82,7 +84,7 @@ for (const object of objects) {
   button.className = "marker";
   button.dataset.object = object.id;
   button.setAttribute("aria-label", "На карте: " + object.name);
-  button.innerHTML = `<img src="${picture(object.id)}" alt=""><i></i><b></b><span>${object.name}</span>`;
+  button.innerHTML = `${glyph(objects.indexOf(object))}<i></i><b></b><span>${object.name}</span>`;
   button.onclick = (event) => {
     select(object.id);
     if (event.shiftKey) changeRoute(object.id);
@@ -106,16 +108,20 @@ function renderLabels(points, width, height) {
     const half = name.offsetWidth / 2;
     const cx = Math.max(half + 5, Math.min(width - half - 5, x));
     const offset = button.offsetHeight / 2;
-    const bottom = width <= 760 && height > width ? height - 52 : height;
-    const below = y + offset - 3;
+    const bottom = height - (width <= 760 && height > width ? 54 : height < 500 ? 30 : 67);
+    const below = y + offset;
     const above = y - offset - 22;
-    const hitsPoint = points.some(
-      (p) => p.id !== id && Math.abs(p.x - cx) < half + 8 && Math.abs(p.y - below - 9) < offset,
-    );
-    const labelY = below + 22 > bottom || (hitsPoint && above > 0) ? above : below;
-    const overlap = used.some(
-      (p) => Math.abs(p.x - cx) < p.half + half + 3 && Math.abs(p.y - labelY) < 20,
-    );
+    const fits = (top) =>
+      top >= 0 &&
+      top + 22 <= bottom &&
+      !points.some(
+        (p) =>
+          p.id !== id && Math.abs(p.x - cx) < half + 12 && Math.abs(p.y - top - 11) < offset + 6,
+      ) &&
+      !used.some((p) => Math.abs(p.x - cx) < p.half + half + 3 && Math.abs(p.y - top) < 22);
+    const position = [below, above].find(fits);
+    const labelY = position ?? (below + 22 > bottom ? above : below);
+    const overlap = position == null && !priority(id) && !button.matches(":hover,:focus-visible");
     name.style.visibility = overlap ? "hidden" : "";
     if (!overlap) used.push({ x: cx, y: labelY, half });
     name.style.transform = `translate(calc(-50% + ${Math.round(cx - x)}px), ${Math.round(labelY - y)}px)`;
@@ -137,6 +143,38 @@ function renderCatalog() {
   $("#empty-search").hidden = visible.length > 0;
 }
 
+function markView(index) {
+  for (const button of $("#views").children)
+    button.setAttribute("aria-pressed", String(button.dataset.view === String(index)));
+}
+
+function showViews(object) {
+  const group = $("#views");
+  if (group.dataset.object === object?.id) return;
+  group.dataset.object = object?.id || "";
+  if (!object) return group.replaceChildren();
+  group.innerHTML = ["Общий вид", ...views[object.id].map(([, name]) => name)]
+    .map((name, i) => `<button data-view="${i}">${name}</button>`)
+    .join("");
+  markView(0);
+}
+
+$("#views").onclick = (event) => {
+  const index = event.target.dataset.view;
+  if (index == null) return;
+  scene.setAutoRotate(false);
+  $("#rotate").setAttribute("aria-pressed", "false");
+  scene.inspect(views[state.selected][index - 1]);
+  markView(index);
+  const view = views[state.selected][index - 1]?.[0] || "full";
+  history.replaceState(null, "", "#" + state.selected + "/" + view);
+};
+
+function resetView() {
+  if (state.mode === "orbit") $("#views button").click();
+  else scene?.resetView();
+}
+
 function syncUI() {
   const object = getObject(state.selected);
   const orbit = state.mode === "orbit";
@@ -144,17 +182,15 @@ function syncUI() {
   const queued = state.route.includes(object.id);
   document.body.dataset.mode = state.mode;
   document.title = `${orbit ? object.name : "Млечный Путь"} | Stellar Cartography`;
-  $("#view-title").textContent = orbit ? object.name : "Млечный Путь";
-  $("#view-subtitle").textContent = orbit ? object.alias : "Карта галактики";
-  $("#return-map").hidden = state.mode === "map";
+  showViews(orbit ? object : null);
+  $("#rotate").setAttribute("aria-pressed", String(!!scene?.rotating()));
+  $("#detail-sigil").innerHTML = glyph(objects.indexOf(object));
+  $("#return-map").hidden = !flight;
   $("#map-nav").setAttribute("aria-current", state.mode === "map" ? "page" : "false");
   $("#detail-name").textContent = object.name;
   $("#detail-type").textContent = object.type;
-  $("#detail-description").textContent = object.description;
   $("#detail-distance").textContent = object.distance;
   $("#distance-label").textContent = object.distanceLabel.replace("От", "от");
-  $("#portrait").src = picture(object.id);
-  $("#journal-count").textContent = `${state.visited.length}/${objects.length}`;
   $("#route-count").textContent = state.route.length;
   $("#route-count").hidden = !state.route.length;
   $("#queue-label").textContent = queued ? "Убрать" : "В маршрут";
@@ -163,9 +199,9 @@ function syncUI() {
   $("#launch-label").textContent = flight
     ? "Пропустить"
     : !orbit
-      ? "Перелёт"
+      ? "Открыть"
       : state.route.length
-        ? "Следующая цель"
+        ? "Дальше"
         : "К карте";
   $("#launch").disabled = !scene;
   $("#flight").hidden = !flight;
@@ -176,7 +212,7 @@ function syncUI() {
     button.classList.toggle("here", id === origin());
     button.querySelector("b").textContent = state.route.indexOf(id) + 1 || "";
   }
-  $("#next").hidden = !state.route.length || flight;
+  $("#next").hidden = !state.route.length || flight || orbit;
   if (state.route.length) $("#next-name").textContent = getObject(state.route[0]).name;
   scene?.select(object.id, origin(), state.route);
 }
@@ -193,6 +229,7 @@ function select(id) {
 }
 
 function goMap() {
+  history.replaceState(null, "", "#" + state.selected);
   if (cinematic) toggleCinema();
   if (state.mode === "map") scene?.resetView();
   else {
@@ -235,7 +272,7 @@ function renderRoute() {
   const count = state.route.length;
   $("#route-summary").textContent = count
     ? "После каждой остановки нажмите Enter, чтобы лететь дальше."
-    : "Выберите цель на карте и нажмите «В маршрут» или загрузите готовый путь от Солнца до Стрельца A*.";
+    : "Выберите объект на карте и нажмите «В маршрут» или загрузите готовый путь от Солнца до Стрельца A*.";
   $("#route-list").innerHTML = state.route
     .map(
       (id, i) =>
@@ -285,23 +322,25 @@ async function init() {
     const { SpaceScene } = await import("./src/scene.js");
     scene = new SpaceScene($("#scene"), {
       onLabels: renderLabels,
+      onRotation: (value) => $("#rotate").setAttribute("aria-pressed", String(value)),
       onFPS: (fps) => ($("#fps").textContent = fps + " FPS"),
       onFlightProgress: (p) => {
         $("#flight-phase").textContent = p < 0.25 ? "Разгон" : p < 0.78 ? "Переход" : "Подлёт";
       },
-      onArrive: () => {
+      onArrive: (object, preview) => {
         const last = state.route.length === 1 && state.route[0] === state.selected;
-        if (!arrive(state)) return;
-        history.replaceState(null, "", "#" + state.arrived);
+        if (!arrive(state, !preview)) return;
+        history.replaceState(null, "", "#" + object.id + "/full");
         saveRoute();
         tone(640, 0.5);
         if (!document.querySelector("dialog[open]")) $("#launch").focus({ preventScroll: true });
         if (!saveVisits(storage, state.visited)) toast("Журнал доступен до закрытия вкладки");
-        else if (last) toast("Маршрут завершён");
+        else if (last && !preview) toast("Маршрут завершён");
       },
       onError: renderError,
     });
     selectObject(state, location.hash.slice(1) || state.route[0]);
+    openViewLink();
     $("#intro").addEventListener(
       "close",
       () => {
@@ -385,7 +424,7 @@ $("#snapshot").onclick = () => scene?.snapshot();
 
 $("#zoom-in").addEventListener("click", () => scene?.zoom(0.8));
 $("#zoom-out").addEventListener("click", () => scene?.zoom(1.25));
-$("#reset-view").addEventListener("click", () => scene?.resetView());
+$("#reset-view").addEventListener("click", resetView);
 $("#rotate").addEventListener("click", () => {
   const value = $("#rotate").getAttribute("aria-pressed") !== "true";
   $("#rotate").setAttribute("aria-pressed", String(value));
@@ -394,6 +433,10 @@ $("#rotate").addEventListener("click", () => {
 $("#cinema").addEventListener("click", toggleCinema);
 $("#exit-cinema").addEventListener("click", toggleCinema);
 $("#quality").addEventListener("change", (event) => scene?.setQuality(event.target.value));
+$("#replay").onclick = () => {
+  $("#help-dialog").close();
+  startIntro().ready();
+};
 $("#retry").addEventListener("click", () => location.reload());
 $("#help-button").addEventListener("click", () => $("#help-dialog").showModal());
 $("#object-info").addEventListener("click", () => {
@@ -465,12 +508,26 @@ document.addEventListener("keydown", (event) => {
   else if (key === "enter" && !event.target.closest("button,a")) launch();
   else if (key === "-" || key === "_") scene?.zoom(1.25);
   else if (key === "+" || key === "=") scene?.zoom(0.8);
-  else if (key === "0" && state.mode !== "flight") scene?.resetView();
+  else if (key === "0" && state.mode !== "flight") resetView();
   else if (event.code === "KeyP" && state.mode === "orbit") scene?.snapshot();
   else return;
   event.preventDefault();
 });
+function openViewLink() {
+  const view = parseView(location.hash);
+  if (!scene || !view || state.mode === "flight") return false;
+  if (state.mode !== "orbit" || state.arrived !== view.id) {
+    selectObject(state, view.id);
+    startFlight(state);
+    scene.startFlight(getObject(view.id));
+    scene.finishFlight(true);
+  }
+  $("#views").children[view.index].click();
+  return true;
+}
+
 window.addEventListener("hashchange", () => {
+  if (openViewLink()) return;
   const id = location.hash.slice(1);
   if (id === "strizh" && !document.querySelector("dialog[open]")) $("#hangar").click();
   if (getObject(id)) select(id);

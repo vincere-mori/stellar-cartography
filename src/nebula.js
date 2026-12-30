@@ -1,74 +1,171 @@
 import * as THREE from "three";
 
+// один отсчёт даёт три независимых значения шума
+function turbulence() {
+  const n = 64;
+  const data = new Uint8Array(n ** 3 * 4);
+  let seed = 5284;
+  for (let i = 0; i < data.length; i++) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    data[i] = seed >>> 24;
+  }
+  const texture = new THREE.Data3DTexture(data, n, n, n);
+  texture.format = THREE.RGBAFormat;
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.wrapS = texture.wrapT = texture.wrapR = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const medium = `
+  precision highp sampler3D;
+  uniform sampler3D uField;
+  uniform float uTime;
+  varying vec3 vWorld;
+  vec3 field(vec3 p) { return texture(uField, p/64.).rgb - .5; }
+
+  float bell(float x) {return exp(-x*x);}
+  float fog(float r) {return 1.-smoothstep(.05,1.,r);}
+  vec4 sampleGas(vec3 p) {
+    // смещение слоёв газа на разных масштабах
+    vec3 a=field(p*.41+uTime*.001);
+    vec3 b=field(p*1.21+2.4*a);
+    vec3 w=p+1.54*a+.55*b;
+    vec3 k=field(w*2.6);
+    vec3 f=field(w*6.1+.64*k);
+    vec3 g=field(w*14.7+f)+.55*field(w*35.1+2.*k);
+    vec3 n=a+.63*b+.44*k+.31*f+.185*g;
+    float grain=max(0.,1.+n.g*2.4);
+    float gas=0.,dust=0.;
+    vec3 light=vec3(0.);
+    #if defined(ORION)
+      vec3 q=p-vec3(-.55,.43,.8);
+      float radius=length((p+2.48*n+vec3(.35*p.y,0.,.13*p.x))/vec3(8.35,6.2,4.85));
+      float cavity=length((q+.62*n)/vec3(4.05,2.34,2.65));
+      float edge=cavity-.91+.16*n.r;
+      float zone=fog(radius);
+      float back=bell((q.z+1.5+.46*p.y+n.r)*.66);
+      float wall=bell(edge*5.)+.6*bell((edge-.34)*11.);
+      float hot=exp(-dot(q,q)*.27);
+      gas=zone*(.05+wall*1.2+back)*(.08+grain*grain*.56);
+      vec3 rose=mix(vec3(.56,.055,.155),vec3(1.5,.49,.32),.5+.45*n.b);
+      vec3 blue=mix(vec3(.055,.39,.61),vec3(.49,.94,1.12),back);
+      light=gas*mix(rose,blue,1.-smoothstep(.41,1.16,cavity+.35*n.r));
+      light+=vec3(.58,.91,1.2)*hot*(.45+grain)*.45;
+      light+=vec3(1.,.44,.24)*zone*wall*grain*.46;
+      float lane=p.y-.44*p.x-1.15+1.52*n.x;
+      float plume=bell(lane*1.15)*bell((p.z-2.35+.7*n.z)*.8)*smoothstep(-3.,1.4,p.x);
+      float wisps=bell((p.z-2.86+1.29*a.z+.36*b.g)*1.91);
+      vec3 ribs=field(vec3(p.xy*vec2(3.7,13.)+3.*w.xy+.63*f.xy,p.z*.3));
+      float ridge=n.b+.35*ribs.g+.55*a.x;
+      float dense=smoothstep(.06,.44,ridge)*wisps;
+      dust=zone*(8.*plume+2.3*smoothstep(.04,.54,n.z)*smoothstep(.3,1.3,cavity)+5.2*dense);
+      light+=vec3(.87,.34,.22)*wisps*zone*bell((ridge-.075)*17.)*(grain+.4);
+      light+=vec3(.67,.88,.93)*wisps*hot*grain*.37;
+      gas*=.74;
+    #elif defined(EAGLE)
+      float r=length((p+n*1.32)/vec3(8.5,8.,6.4));
+      float veil=fog(r)*(.15+.55*grain);
+      float front=10.;
+      for(int j=0;j<3;j++){
+        float i=float(j);
+        float h=j==0?4.79:j==1?2.36:1.43;
+        float y=clamp((p.y+5.)/(5.+h),0.,1.);
+        float axis=(i-1.)*3.37+1.31-1.96*y+.35*sin(y*8.+i*4.);
+        axis+=j==0?.72*bell((y-.91)*9.) : -.21*sin(1.5*p.y)+.43*bell((y-.91)*8.);
+        vec2 crossP=vec2(p.x-axis,p.z-1.13+sin(i*5.+y*3.)*.76);
+        float width=mix(1.93,.25,y)+.48*bell((y-.91)*16.)-.12*i;
+        width+=.29*sin(y*13.+i*9.)+.13*sin(p.y*4.4+i);
+        float tip=max(0.,p.y-h);
+        float d=length(vec3(crossP,tip*1.34))-width;
+        d+=1.12*n.x+.45*n.y+.13*g.r;
+        if(j==0){
+          float spur=length((p-vec3(-2.81,3.45,1.55))/vec3(.37,1.34,.58));
+          d=min(d,spur*.6-.51+.85*n.y);
+        }
+        d=max(d,-p.y-5.75+.8*n.z);
+        front=min(front,d);
+      }
+      float skirt=(p.y+3.8-.33*p.x)+1.71*n.y+.98*n.x;
+      front=min(front,max(skirt,length(p.xz-vec2(.8,.6))-5.23+2.*n.r));
+      float glow=bell((front-.09)*7.1);
+      float tips=smoothstep(-4.,4.,p.y);
+      float cloud=veil*bell((p.z+2.4)*.44);
+      vec3 tint=mix(vec3(.038,.34,.44),vec3(.06,.49,.72),tips);
+      light=tint*cloud*(1.+grain*.95)+vec3(1.52,.8,.315)*glow*(.13+tips)*(.22+grain)*(.71+b.g);
+      light+=vec3(.74,.207,.062)*bell(front*1.7)*(.22+grain)*.33;
+      dust=5.*(1.-smoothstep(-.38,.14,front))*(.6+grain*.35);
+      light+=vec3(.14,.068,.05)*dust*(.15+grain*.63);
+      gas=cloud*.84+glow;
+    #elif defined(CRAB)
+      vec3 q=(p+vec3(.35*p.y,0.,0.))/vec3(5.05,5.76,3.9);
+      float r=length(q);
+      float shell=bell((r-.83+.138*n.x)*6.8);
+      float net=bell((n.y+.09)*21.)+.43*bell((n.z-.21)*34.);
+      float fiber=shell*net*(.12+grain*.37);
+      float core=exp(-r*r*3.7);
+      vec3 torus=vec3(p.x,p.y*.54-p.z*.84,p.y*.84+p.z*.54);
+      float wave=length(torus.xy)+.23*n.r;
+      float winds=bell(torus.z*2.4)*bell((wave-1.2)*1.29)*(.56+.44*cos(14.*wave-uTime*.51));
+      light=vec3(.064,.345,.54)*core*(.23+grain*.32)+vec3(.27,.55,.82)*winds;
+      light+=vec3(1.12,.28,.06)*fiber+vec3(.14,.29,.32)*shell*grain*.22;
+      gas=core*.19+fiber*.62+shell*.08;
+      dust=(core+shell*1.25)*smoothstep(.16,.55,n.z)*1.4;
+    #else
+      vec3 q=p/vec3(7.8,5.46,4.);
+      float streak=field((p+.49*n)*vec3(.52,7.6,2.)).r;
+      float silk=pow(max(.0,.47+streak+.34*n.g),3.);
+      gas=fog(length(q))*silk*.85*grain;
+      light=vec3(.15,.42,1.13)*gas;
+      dust=.37*gas;
+    #endif
+    float fade=1.-smoothstep(7.4,8.94,max(abs(p.x),max(abs(p.y),abs(p.z))));
+    return max(vec4(light,gas+dust),0.)*fade;
+  }`;
+
 export function makeCloud(type) {
   return new THREE.Mesh(
-    new THREE.BoxGeometry(20, 20, 20),
+    new THREE.BoxGeometry(18, 18, 18),
     new THREE.ShaderMaterial({
+      defines: { [type.toUpperCase()]: 1 },
       side: THREE.BackSide,
       transparent: true,
+      depthTest: false,
       depthWrite: false,
-      uniforms: {
-        uTime: { value: 0 },
-        uKind: { value: ["orion", "eagle", "crab", "pleiades"].indexOf(type) },
-      },
-      vertexShader: `varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
-      fragmentShader: `
-      varying vec3 vWorld;uniform float uTime;uniform int uKind;
-      float hash(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-      float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-        return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
-      float fbm(vec3 p){return noise(p)*.57+noise(p*2.07+4.)*.28+noise(p*4.13+9.)*.15;}
-      void main(){
-        vec3 rd=normalize(vWorld-cameraPosition),inv=1./rd;
-        vec3 ta=(-vec3(9.)-cameraPosition)*inv,tb=(vec3(9.)-cameraPosition)*inv;
-        vec3 lo=min(ta,tb),hi=max(ta,tb);
-        float start=max(0.,max(lo.x,max(lo.y,lo.z))),end=min(hi.x,min(hi.y,hi.z));
-        if(end<=start)discard;
-        float stepSize=(end-start)/80.;vec4 sum=vec4(0.);
-        float jitter=hash(vec3(gl_FragCoord.xy,0.));
-        for(int i=0;i<80;i++){
-          vec3 p=cameraPosition+rd*(start+(float(i)+jitter)*stepSize);
-          float n=fbm(p*.85+vec3(uTime*.006,0.,0.));
-          float detail=fbm(p*2.8);float density=0.;vec3 tint=vec3(0.);
-          if(uKind==0){
-            vec3 q=p/vec3(7.2,4.1,4.0);float r=length(q);
-            float cavity=1.-exp(-dot(p-vec3(.5,-.5,1.),p-vec3(.5,-.5,1.))*.22);
-            density=max(0.,n-.34)*3.2*(1.-smoothstep(.5,1.15,r))*cavity;
-            float dust=smoothstep(.48,.7,fbm(p*.47+7.));
-            tint=mix(vec3(.22,.65,.85),vec3(1.1,.23,.36),smoothstep(.1,.95,r));
-            tint*=mix(1.1,.06,dust)*(.5+detail);
-          }else if(uKind==1){
-            float pillar=0.;
-            for(int k=0;k<3;k++){
-              float fk=float(k),h=p.y+5.;float top=7.3+sin(fk*2.)*2.;
-              float x=(fk-1.)*2.8+sin(h*.48+fk)*.48;
-              float width=mix(1.25,.5,clamp(h/top,0.,1.));
-              float d=length(vec2(p.x-x,p.z-sin(h*.7+fk)*.5));
-              pillar=max(pillar,(1.-smoothstep(width-.35,width+.4+(n-.5)*1.7,d))*smoothstep(-.5,.8,h)*(1.-smoothstep(top-.6,top+.5,h)));
-            }
-            float mist=max(0.,n-.39)*(1.-smoothstep(5.,9.,length(p)))*.6;
-            density=pillar*1.7+mist;
-            tint=mix(vec3(.10,.38,.42),vec3(.25,.13,.045),smoothstep(.05,.7,pillar));
-            tint+=vec3(.9,.51,.19)*pow(1.-pillar,3.)*step(.02,pillar)*(.5+n);
-          }else if(uKind==2){
-            float r=length(p/vec3(4.4,5.5,3.5));
-            float shell=exp(-pow((r-.86+(n-.5)*.28)*9.,2.));
-            float web=pow(1.-abs(detail-.5)*2.,12.);
-            density=shell*(.2+web*1.8)+max(0.,1.-r)*.13;
-            tint=mix(vec3(.1,.42,.6),vec3(1.2,.39,.16),shell)*(.5+web);
-          }else{
-            float r=length(p/vec3(6.8,5.,3.6));
-            float streak=pow(noise(p*vec3(.6,3.8,1.4)),3.);
-            density=max(0.,n-.34)*streak*2.3*(1.-smoothstep(.4,1.,r));
-            tint=vec3(.2,.46,1.)*(.7+detail);
+      uniforms: { uField: { value: turbulence() }, uTime: { value: 0 }, uSteps: { value: 96 } },
+      vertexShader: `
+        varying vec3 vWorld;
+        void main(){
+          vWorld=(modelMatrix*vec4(position,1.)).xyz;
+          gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
+        }`,
+      fragmentShader: `${medium}
+        uniform int uSteps;
+        void main(){
+          vec3 dir=normalize(vWorld-cameraPosition);
+          vec3 a=(-vec3(9.)-cameraPosition)/dir,b=(vec3(9.)-cameraPosition)/dir;
+          vec3 lo=min(a,b),hi=max(a,b);
+          float begin=max(0.,max(lo.x,max(lo.y,lo.z)));
+          float end=min(hi.x,min(hi.y,hi.z));
+          if(end<=begin)discard;
+          float stride=(end-begin)/float(uSteps);
+          float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          vec3 p=cameraPosition+dir*(begin+stride*offset);
+          float trans=1.;
+          vec3 sum=vec3(0.);
+          for(int i=0;i<128;i++) {
+            if(i>=uSteps || trans<.007) break;
+            vec4 gas=sampleGas(p);
+            float attenuation=exp(-gas.a*stride);
+            sum+=trans*gas.rgb*stride*(.5+.5*attenuation);
+            trans*=attenuation;
+            p+=dir*stride;
           }
-          float alpha=1.-exp(-density*stepSize*1.5);
-          sum.rgb+=(1.-sum.a)*tint*alpha;sum.a+=(1.-sum.a)*alpha;
-          if(sum.a>.985)break;
-        }
-        if(sum.a<.002)discard;
-        gl_FragColor=vec4(sum.rgb/max(sum.a,.001),sum.a);
-      }`,
+          sum=pow(1.-exp(-sum*1.02),vec3(.83));
+          float opacity=max(1.-trans,max(sum.r,max(sum.g,sum.b)));
+          if(opacity<.003) discard;
+          gl_FragColor=vec4(sum/opacity,opacity);
+        }`,
     }),
   );
 }

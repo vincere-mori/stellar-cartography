@@ -21,6 +21,9 @@ export class SpaceScene {
     this.time = 0;
     this.quality = "auto";
     this.autoRotate = false;
+    this.mapSpin = !this.reducedMotion;
+    this.hasHover = matchMedia("(hover: hover)");
+    this.holdUntil = 0;
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
@@ -51,7 +54,11 @@ export class SpaceScene {
     this.controls.rotateSpeed = 0.55;
     this.controls.zoomSpeed = 0.8;
     this.controls.autoRotateSpeed = 0.3;
-    this.controls.addEventListener("start", () => this.callbacks.onInteraction?.());
+    this.controls.addEventListener("start", () => {
+      this.motion = null;
+      this.holdUntil = performance.now() + 3500;
+    });
+    this.controls.addEventListener("end", () => (this.holdUntil = performance.now() + 3000));
     this.controls.minDistance = 38;
     this.controls.maxDistance = 160;
     this.controls.maxPolarAngle = Math.PI * 0.48;
@@ -114,7 +121,13 @@ export class SpaceScene {
     this.motionHandler = (event) => {
       this.reducedMotion = event.matches;
       this.controls.enableDamping = !event.matches;
-      if (event.matches) this.setAutoRotate(false);
+      if (event.matches) {
+        this.mapSpin = false;
+        this.autoRotate = false;
+        this.setAutoRotate(false);
+        this.motion = null;
+        this.callbacks.onRotation(false);
+      }
       if (event.matches && this.flight) this.finishFlight();
     };
     this.motionQuery.addEventListener("change", this.motionHandler);
@@ -124,13 +137,15 @@ export class SpaceScene {
   mapDistance() {
     return (
       (this.camera.aspect < 0.95
-        ? Math.max(52, 32 / this.camera.aspect)
-        : 40 / Math.min(1.98, this.camera.aspect)) / Math.tan(THREE.MathUtils.degToRad(15))
+        ? Math.max(52, 38 / this.camera.aspect)
+        : 43 / Math.min(1.83, this.camera.aspect)) / Math.tan(THREE.MathUtils.degToRad(15))
     );
   }
 
   orbitDistance(object) {
-    return object.radius / Math.min(1, this.camera.aspect);
+    const distance = object.radius / Math.min(1, this.camera.aspect);
+    if (object.model === "saturn") return distance * (this.camera.aspect < 1 ? 0.97 : 0.89);
+    return object.id === "orion" ? distance * 0.83 : distance;
   }
 
   resize() {
@@ -157,12 +172,15 @@ export class SpaceScene {
     this.renderer.getDrawingBufferSize(this.blackHoleMaterial.uniforms.uResolution.value);
     this.scene.traverse((child) => {
       if (child.material?.uniforms?.uHeight) child.material.uniforms.uHeight.value = height * dpr;
+      if (child.material?.uniforms?.uSteps)
+        child.material.uniforms.uSteps.value =
+          this.quality === "high" ? 128 : this.quality === "low" ? 56 : 96;
     });
     this.controls.maxDistance = this.mode === "map" ? Math.max(160, this.mapDistance() * 1.8) : 65;
     if (previousAspect && this.mode !== "flight") {
       if (this.mode === "map" && previousAspect < 0.95 !== this.camera.aspect < 0.95)
         return this.resetView();
-      const limit = this.mode === "map" ? (this.camera.aspect < 0.95 ? 32 / 52 : 1.98) : 1;
+      const limit = this.mode === "map" ? (this.camera.aspect < 0.95 ? 38 / 52 : 1.83) : 1;
       const ratio = Math.min(limit, previousAspect) / Math.min(limit, this.camera.aspect);
       const offset = this.camera.position.clone().sub(this.controls.target).multiplyScalar(ratio);
       this.camera.position.copy(this.controls.target).add(offset);
@@ -174,12 +192,22 @@ export class SpaceScene {
     this.quality = quality;
     this.resize();
   }
+  rotating() {
+    return this.mode === "map" ? this.mapSpin : this.autoRotate;
+  }
   setAutoRotate(value) {
+    if (this.mode === "map") {
+      this.mapSpin = value;
+      this.holdUntil = 0;
+      return;
+    }
     this.autoRotate = value;
-    this.controls.autoRotate = value && this.mode !== "flight";
+    this.controls.autoRotate = value && this.mode === "orbit";
   }
   zoom(multiplier) {
+    this.motion = null;
     if (this.mode === "flight") return;
+    this.holdUntil = performance.now() + 3000;
     const offset = this.camera.position.clone().sub(this.controls.target);
     const distance = THREE.MathUtils.clamp(
       offset.length() * multiplier,
@@ -189,12 +217,49 @@ export class SpaceScene {
     this.camera.position.copy(this.controls.target).add(offset.setLength(distance));
     this.controls.update();
   }
+  inspect(view) {
+    if (this.mode !== "orbit") return;
+    if (!view) return this.resetView();
+    const [, , position, target = [0, 0, 0]] = view;
+    const orientation = this.objectGroup.quaternion;
+    const eye = new THREE.Vector3(...position).applyQuaternion(orientation);
+    const focus = new THREE.Vector3(...target).applyQuaternion(orientation);
+    eye
+      .sub(focus)
+      .multiplyScalar(1 / Math.min(1, this.camera.aspect * 1.4))
+      .add(focus);
+    this.controls.minDistance = focus.lengthSq() > 0.01 ? 0.65 : this.nearest;
+    this.motion = {
+      from: this.camera.position.clone(),
+      to: eye,
+      origin: this.controls.target.clone(),
+      focus,
+      t: 0,
+    };
+    if (this.reducedMotion) this.advance(1);
+  }
+
+  advance(dt) {
+    const m = this.motion;
+    m.t = Math.min(1, m.t + dt * 1.32);
+    const k = m.t * m.t * (3 - 2 * m.t);
+    const radius = THREE.MathUtils.lerp(m.from.length(), m.to.length(), k);
+    const a = m.from.clone().normalize();
+    const arc = new THREE.Quaternion().setFromUnitVectors(a, m.to.clone().normalize());
+    const rotation = new THREE.Quaternion().slerp(arc, k);
+    this.camera.position.copy(a).applyQuaternion(rotation).multiplyScalar(radius);
+    this.controls.target.lerpVectors(m.origin, m.focus, k);
+    if (m.t === 1) this.motion = null;
+  }
+
   resetView() {
+    this.motion = null;
+    if (this.mode === "orbit") this.controls.minDistance = this.nearest;
     this.controls.target.set(0, 0, 0);
     if (this.mode === "map") {
       const d = this.mapDistance();
       if (this.camera.aspect < 0.95) this.camera.position.set(d * 0.34, d * 0.94, 0);
-      else this.camera.position.set(0, d * 0.48, d * 0.877);
+      else this.camera.position.set(0, d * 0.414, d * 0.91);
       this.controls.maxDistance = Math.max(160, d * 1.8);
     } else if (this.activeObject) {
       const radius = this.orbitDistance(this.activeObject);
@@ -214,7 +279,7 @@ export class SpaceScene {
     }
     this.route = new THREE.Group();
     this.galaxy.add(this.route);
-    const ids = [origin, ...(stops.length ? stops : [id])];
+    const ids = [origin, ...stops];
     for (let i = 1; i < ids.length; i++) {
       if (ids[i - 1] === ids[i]) continue;
       const a = new THREE.Vector3(...getObject(ids[i - 1]).position);
@@ -224,16 +289,14 @@ export class SpaceScene {
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(curve.getPoints(80)),
-        new THREE.LineDashedMaterial({
-          color: "#ffc65e",
-          dashSize: 0.55,
-          gapSize: 0.28,
+        new THREE.LineBasicMaterial({
+          color: "#f0cb8d",
           depthTest: false,
           transparent: true,
-          opacity: 0.95,
+          opacity: 0.64,
         }),
       );
-      line.computeLineDistances();
+
       line.renderOrder = 2;
       this.route.add(line);
       const signal = glow("#ffbd41", 1.8, 1);
@@ -403,6 +466,7 @@ export class SpaceScene {
         target: this.controls.target.clone(),
         aspect: this.camera.aspect,
       };
+    this.motion = null;
     this.flight = {
       object,
       elapsed: 0,
@@ -428,21 +492,22 @@ export class SpaceScene {
     this.scene.add(this.objectGroup);
     this.galaxy.visible = false;
     this.controls.target.set(0, 0, 0);
-    this.controls.minDistance =
+    this.nearest =
       object.model === "blackhole"
         ? 10
         : object.model === "saturn"
-          ? 6
+          ? 2.46
           : object.category === "nebula" || object.id === "pleiades"
-            ? 8
-            : 4;
-    this.controls.maxDistance = 65;
+            ? 1.6
+            : 2.86;
+    this.controls.minDistance = this.nearest;
+    this.controls.maxDistance = 78;
     this.controls.minPolarAngle = 0.03;
     this.controls.maxPolarAngle = Math.PI - 0.03;
     this.resize();
   }
 
-  finishFlight() {
+  finishFlight(preview = false) {
     if (!this.flight) return;
     const object = this.flight.object;
     if (!this.flight.prepared) this.prepareOrbit(object);
@@ -451,10 +516,11 @@ export class SpaceScene {
     this.controls.enabled = true;
     this.controls.autoRotate = this.autoRotate;
     this.resetView();
-    this.callbacks.onArrive(object);
+    this.callbacks.onArrive(object, preview);
   }
 
   showMap() {
+    this.motion = null;
     this.flight = null;
     this.mode = "map";
     if (this.objectGroup) {
@@ -468,13 +534,13 @@ export class SpaceScene {
     this.camera.updateProjectionMatrix();
     this.galaxy.visible = true;
     this.controls.enabled = true;
-    this.controls.autoRotate = this.autoRotate;
+    this.controls.autoRotate = false;
     this.controls.minDistance = 40;
     this.controls.maxDistance = Math.max(160, this.mapDistance() * 1.8);
     this.controls.minPolarAngle = 0.12;
     this.controls.maxPolarAngle = Math.PI * 0.48;
     if (this.mapView && this.mapView.aspect < 0.95 === this.camera.aspect < 0.95) {
-      const limit = this.camera.aspect < 0.95 ? 32 / 52 : 1.98;
+      const limit = this.camera.aspect < 0.95 ? 38 / 52 : 1.83;
       this.controls.target.copy(this.mapView.target);
       const ratio = Math.min(limit, this.mapView.aspect) / Math.min(limit, this.camera.aspect);
       this.camera.position
@@ -511,7 +577,7 @@ export class SpaceScene {
   }
 
   frame(now) {
-    const elapsed = Math.min((now - this.lastFrame) / 1000, 0.25);
+    const elapsed = THREE.MathUtils.clamp((now - this.lastFrame) / 1000, 0, 0.25);
     const dt = Math.min(elapsed, 0.05);
     this.lastFrame = now;
     if (!this.reducedMotion) this.time += dt;
@@ -526,6 +592,7 @@ export class SpaceScene {
         this.renderer.setSize(this.width, this.height, false);
         this.renderer.getDrawingBufferSize(this.blackHoleMaterial.uniforms.uResolution.value);
         this.scene.traverse((child) => {
+          if (child.material?.uniforms?.uSteps) child.material.uniforms.uSteps.value = 68;
           if (child.material?.uniforms?.uHeight)
             child.material.uniforms.uHeight.value = this.height * 0.85;
         });
@@ -597,9 +664,34 @@ export class SpaceScene {
       }
       return;
     }
+    if (this.motion) this.advance(elapsed);
     this.controls.update(dt);
+    if (this.mode === "orbit" && this.controls.target.lengthSq() > 0) {
+      const min =
+        this.activeObject.model === "saturn"
+          ? 2.19
+          : this.activeObject.category === "star" && this.activeObject.id !== "pleiades"
+            ? 2.76
+            : 0;
+      if (this.camera.position.length() < min) {
+        this.camera.position.setLength(min);
+        this.camera.lookAt(this.controls.target);
+      }
+    }
     this.camera.updateMatrixWorld();
     if (this.mode === "map") {
+      const moving =
+        this.mapSpin &&
+        now > this.holdUntil &&
+        !document.querySelector(
+          this.hasHover.matches ? ".marker:hover,.marker:focus-visible" : ".marker:focus-visible",
+        ) &&
+        !document.querySelector("dialog[open]");
+      if (moving) {
+        this.galaxy.rotation.y -= 0.026 * elapsed;
+        this.background.rotation.y += 0.0035 * elapsed;
+        this.galaxy.updateMatrixWorld();
+      }
       for (const item of this.route.children) {
         const path = item.userData.path;
         if (path) path.getPoint((this.time * 0.34 + 0.45) % 1, item.position);
@@ -608,6 +700,7 @@ export class SpaceScene {
         if (child.material?.uniforms?.uTime) child.material.uniforms.uTime.value = this.time;
       this.selectionRing.material.opacity = 0.55 + Math.sin(this.time * 1.8) * 0.12;
       if (
+        moving ||
         !this.lastProjection?.equals(this.camera.matrixWorld) ||
         this.labelWidth !== this.width ||
         this.labelHeight !== this.height
