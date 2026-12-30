@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { solarRoute } from "./catalog.js";
 
 export function advanceFlight(progress, seconds, ready) {
   const next = progress + seconds / 3.15;
@@ -120,7 +121,27 @@ function frameBody(camera, viewer, x, y, depth) {
     .applyQuaternion(camera.quaternion);
 }
 
-export function passage(t, start, orientation, direction, distance, viewer, outgoing, incoming) {
+export function flybyRoute(from, to) {
+  const order = solarRoute.filter((id) => id !== "moon");
+  const index = (id) => order.indexOf(id === "moon" ? "earth" : id);
+  const a = index(from),
+    b = index(to);
+  const planets = order.slice(Math.min(a, b) + 1, Math.max(a, b));
+  if (a > b) planets.reverse();
+  return planets;
+}
+
+export function passage(
+  t,
+  start,
+  orientation,
+  direction,
+  distance,
+  viewer,
+  outgoing,
+  incoming,
+  duration = 5.8,
+) {
   const k = smoothstep(t, 0, 1);
   const arc = Math.sin(k * Math.PI);
   const center = -viewer.projectionMatrix.elements[8] / 2;
@@ -132,6 +153,29 @@ export function passage(t, start, orientation, direction, distance, viewer, outg
   const dx = direction * (0.57 - 0.066 * arc);
   const dy = viewer.aspect < 0.96 ? 0.285 : 0.162;
   const drift = center * 2 * k * (1 - k);
+  if (duration > 5.8) {
+    const time = duration * t;
+    const leave = smoothstep(time, 0, 3.5);
+    const approach = 1 - smoothstep(duration - time, 0, 3.5);
+    // во время пролёта цель остаётся вдалеке, возле точки схода
+    const out = 1 - leave;
+    const look = smoothstep(time, 0, 3);
+    frameBody(
+      outgoing,
+      viewer,
+      (direction * 0.72 + center) * leave,
+      -dy * leave,
+      start / (0.025 + 0.975 * out * out),
+    );
+    frameBody(
+      incoming,
+      viewer,
+      (center - direction * 0.57 * (1 - look)) * (1 - approach),
+      dy * (1 - look),
+      distance / (0.02 + 0.98 * approach ** 1.45),
+    );
+    return;
+  }
   const fromX = (dx + center) * k + drift;
   const toX = (center - dx) * (1 - k) + drift;
   const fromY = -dy * k + 0.032 * arc;

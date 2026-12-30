@@ -11,38 +11,39 @@
     <title>Stellar Cartography</title>
     <link rel="preload" as="image" href="./assets/milky-way.webp" />
     <link rel="preload" as="image" href="./assets/deep.webp" />
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=orbits6" />
-    <link rel="stylesheet" href="./style.css?v=orbits6" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=wheel5" />
+    <link rel="stylesheet" href="./style.css?v=wheel5" />
     <script type="importmap">
       {
         "imports": {
-          "./src/approach.js": "./src/approach.js?v=orbits6",
-          "./src/satellites.js": "./src/satellites.js?v=orbits6",
-          "./src/moons.js": "./src/moons.js?v=orbits6",
-          "./src/icons.js": "./src/icons.js?v=orbits6",
-          "./src/stars.js": "./src/stars.js?v=orbits6",
-          "./src/earth.js": "./src/earth.js?v=orbits6",
-          "./src/motion.js": "./src/motion.js?v=orbits6",
-          "./src/worlds.js": "./src/worlds.js?v=orbits6",
-          "./src/catalog.js": "./src/catalog.js?v=orbits6",
-          "./src/glyphs.js": "./src/glyphs.js?v=orbits6",
-          "./src/saturn.js": "./src/saturn.js?v=orbits6",
-          "./src/views.js": "./src/views.js?v=orbits6",
+          "./src/approach.js": "./src/approach.js?v=wheel5",
+          "./src/satellites.js": "./src/satellites.js?v=wheel5",
+          "./src/moons.js": "./src/moons.js?v=wheel5",
+          "./src/icons.js": "./src/icons.js?v=wheel5",
+          "./src/stars.js": "./src/stars.js?v=wheel5",
+          "./src/earth.js": "./src/earth.js?v=wheel5",
+          "./src/motion.js": "./src/motion.js?v=wheel5",
+          "./src/worlds.js": "./src/worlds.js?v=wheel5",
+          "./src/catalog.js": "./src/catalog.js?v=wheel5",
+          "./src/glyphs.js": "./src/glyphs.js?v=wheel5",
+          "./src/saturn.js": "./src/saturn.js?v=wheel5",
+          "./src/views.js": "./src/views.js?v=wheel5",
           "three": "./vendor/three.module.js",
-          "./src/intro.js": "./src/intro.js?v=orbits6",
-          "./src/state.js": "./src/state.js?v=orbits6",
-          "./src/orrery.js": "./src/orrery.js?v=orbits6",
-          "./src/scene.js": "./src/scene.js?v=orbits6",
-          "./src/models.js": "./src/models.js?v=orbits6",
-          "./src/transit.js": "./src/transit.js?v=orbits6",
-          "./src/nebula.js": "./src/nebula.js?v=orbits6"
+          "./src/intro.js": "./src/intro.js?v=wheel5",
+          "./src/state.js": "./src/state.js?v=wheel5",
+          "./src/orrery.js": "./src/orrery.js?v=wheel5",
+          "./src/wheel.js": "./src/wheel.js?v=wheel5",
+          "./src/scene.js": "./src/scene.js?v=wheel5",
+          "./src/models.js": "./src/models.js?v=wheel5",
+          "./src/transit.js": "./src/transit.js?v=wheel5",
+          "./src/nebula.js": "./src/nebula.js?v=wheel5"
         }
       }
     </script>
-    <link rel="modulepreload" href="./app.js?v=orbits6" />
-    <link rel="modulepreload" href="./src/intro.js?v=orbits6" />
-    <link rel="modulepreload" href="./src/glyphs.js?v=orbits6" />
-    <link rel="modulepreload" href="./src/scene.js?v=orbits6" />
+    <link rel="modulepreload" href="./app.js?v=wheel5" />
+    <link rel="modulepreload" href="./src/intro.js?v=wheel5" />
+    <link rel="modulepreload" href="./src/glyphs.js?v=wheel5" />
+    <link rel="modulepreload" href="./src/scene.js?v=wheel5" />
     <link rel="modulepreload" href="./vendor/three.module.js" />
     <link rel="modulepreload" href="./vendor/three.core.js" />
   </head>
@@ -54,7 +55,7 @@
     </dialog>
     <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg?v=orbits6" alt="" />
+        <img src="./assets/favicon.svg?v=wheel5" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
@@ -148,6 +149,10 @@
 
       <div id="flight" hidden>
         <span id="flight-sigil" aria-hidden="true"></span>
+        <span id="flyby" hidden></span>
+        <div id="zoom-scale" hidden>
+          <button id="scale-out"></button><i aria-hidden="true"></i><button id="scale-in"></button>
+        </div>
         <div class="crossing">
           <span id="flight-from"></span
           ><i class="track" role="progressbar" aria-label="Перелёт" aria-valuenow="0"><i></i></i
@@ -271,9 +276,10 @@
       <h2 id="help-title">Управление</h2>
       <p>
         Двойной щелчок по знаку открывает объект. Выберите ракурс под названием или поверните модель
-        мышью. Для приближения используйте колесо или два пальца. В разделе «Планеты» выберите цель
-        на нижней шкале. На телефоне шкалу можно листать. Нажмите на спутник рядом с планетой или
-        выберите его в разделе «Спутники». Esc вернёт к планете.
+        мышью. Крутите колесо вперёд, чтобы увидеть орбиты. Наведите курсор на планету и продолжайте
+        приближение. Прокрутка назад вернёт к карте. На телефоне меняйте масштаб двумя пальцами и
+        выбирайте планету на нижней шкале. Нажмите на спутник рядом с планетой или выберите его в
+        разделе «Спутники». Esc вернёт к планете.
       </p>
       <dl>
         <div>
@@ -340,6 +346,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js?v=orbits6"></script>
+    <script type="module" src="./app.js?v=wheel5"></script>
   </body>
 </html>

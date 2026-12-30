@@ -3207,3 +3207,58 @@ header:after {
     font-size: 14px;
   }
 }
+
+#orbit-labels button[data-world="moon"] {
+  width: 15px;
+  height: 15px;
+  color: #b4c6d5;
+}
+#orbit-labels button[data-world="moon"] span {
+  font-size: 14px;
+}
+#flyby {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gold);
+  font: 500 clamp(18px, 2vw, 30px)/1.5 var(--serif);
+  letter-spacing: 0.06em;
+}
+#zoom-scale {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  align-items: center;
+  font: 500 clamp(17px, 1.6vw, 24px)/1.15 var(--serif);
+}
+#zoom-scale button {
+  color: #e7d8bb;
+  width: min(32vw, 260px);
+  text-align: right;
+  justify-content: flex-end;
+  padding: 0;
+}
+#zoom-scale #scale-in {
+  text-align: left;
+  justify-content: flex-start;
+}
+#zoom-scale button:hover {
+  color: white;
+}
+#zoom-scale i {
+  width: clamp(60px, 14vw, 250px);
+  position: relative;
+  height: 1px;
+  background: linear-gradient(90deg, #eccb8d77, #8abee087);
+}
+#zoom-scale i:after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: #ffe5a9;
+  box-shadow: 0 0 11px #ffcf68;
+  left: calc(100% * var(--scale));
+  transform: translate(-50%, -45%) rotate(45deg);
+}

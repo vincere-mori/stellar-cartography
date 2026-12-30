@@ -366,3 +366,58 @@ export function galaxyZoom(t, map, start, target, sun, wide, eye) {
   wide.projectionMatrix.elements[9] = map.projectionMatrix.elements[9] - y;
   return smootherstep(t, 0.12, 0.69);
 }
+
+// копии используют геометрию и материалы общего плана
+export class Flyby {
+  constructor(orrery, planets) {
+    orrery.fade(null, 0);
+    this.layer = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 120);
+    this.bodies = planets.map((id, i) => {
+      const { globe, rings, orbit } = orrery.bodies.get(id);
+      const group = new THREE.Group();
+      const ball = globe.clone();
+      ball.position.setScalar(0);
+      ball.scale.setScalar(1);
+      group.add(ball);
+      if (rings) {
+        const band = rings.clone();
+        band.position.setScalar(0);
+        band.scale.setScalar(1);
+        if (id === "saturn") band.rotation.x = -1.24;
+        group.add(band);
+      }
+      this.layer.add(group);
+      return { id, group, ball, radius: orbit[2], time: 3.15 + i * 1.12 };
+    });
+  }
+
+  update(time, aspect, direction) {
+    const camera = this.camera;
+    if (camera.aspect !== aspect) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+    // смещение относительно Солнца задаёт боковой свет на всей траектории
+    camera.position.set(120, -54, direction > 0 ? 72 : 35);
+    this.layer.position.copy(camera.position);
+    const lens = camera.projectionMatrix.elements;
+    let nearest = null;
+    for (const [i, item] of this.bodies.entries()) {
+      const { id, group, ball, radius } = item;
+      const age = time - item.time;
+      group.visible = age > -3 && age < 0.95;
+      if (!group.visible) continue;
+      const side = direction * (i % 2 === 0 ? 1 : -1);
+      const lift = [0.16, -0.25, -0.14, 0.21][i % 4];
+      const scale = Math.min(1, aspect * (id === "saturn" ? 0.74 : 0.9));
+      const x = side * 0.55;
+      const z = 17 * (1 - age);
+      group.position.set((17 * x) / lens[0], (17 * lift) / lens[5], -z);
+      group.scale.setScalar((0.55 + 0.68 * radius) * scale * smoothstep(age, -3, -1.45));
+      ball.rotation.y = -1.9 + age * 0.18;
+      if (age > -0.72 && age < 0.39) nearest = id;
+    }
+    return nearest;
+  }
+}

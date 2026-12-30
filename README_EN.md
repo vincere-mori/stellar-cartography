@@ -1,5 +1,5 @@
 <h1 align="center">Stellar Cartography</h1>
-<p align="center">A rotating chart of the Milky Way with sixteen objects to explore in 3D</p>
+<p align="center">A rotating chart of the Milky Way with 27 objects to explore in 3D</p>
 
 <p align="center">
   <a href="https://vincere-mori.github.io/stellar-cartography/"><strong>Open the atlas</strong></a>
@@ -11,7 +11,7 @@
 
 ## [Solar System](https://vincere-mori.github.io/stellar-cartography/#system)
 
-Select the Sun on the map to see all eight orbits. Choose a planet in the scene or on the scale below it. **Вся система** restores the previous angle, and **Карта** zooms out to the Milky Way.
+Scroll up to reveal the orbits. Point at a planet or its name and keep scrolling. Stop anywhere or reverse to return to the Milky Way. A single long scroll from the map takes you to Earth.
 
 [![Planetary orbits and the asteroid belt](docs/system.jpg)](https://vincere-mori.github.io/stellar-cartography/#system)
 
@@ -19,11 +19,11 @@ Press A to pause or resume. Use 1x, 3x or 10x to change the speed. Sizes, distan
 
 ## Between planets
 
-Open [Earth](https://vincere-mori.github.io/stellar-cartography/#earth/full) and select Saturn on the scale at the bottom. Earth and the Moon recede as Saturn's rings and moons come into view. Distances are compressed to keep both planets in the frame.
+Open [Mercury](https://vincere-mori.github.io/stellar-cartography/#mercury/full) and choose Neptune on the scale below. You’ll pass Venus, Earth, Mars, Jupiter, Saturn and Uranus in orbital order. The path is illustrative. Passing a planet doesn’t count as a stop.
 
-Swipe the scale on a phone to see the other destinations.
+On a phone, swipe the scale to find a planet. **Вся система** restores the previous angle, and **Карта** zooms out to the Milky Way.
 
-[![Flight from Earth to Saturn](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#earth/full)
+[![Passing Jupiter on the way to Neptune](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#mercury/full)
 
 ## Moons
 
