@@ -11,37 +11,38 @@
     <title>Stellar Cartography</title>
     <link rel="preload" as="image" href="./assets/milky-way.webp" />
     <link rel="preload" as="image" href="./assets/deep.webp" />
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=journey6" />
-    <link rel="stylesheet" href="./style.css?v=journey6" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=orbits6" />
+    <link rel="stylesheet" href="./style.css?v=orbits6" />
     <script type="importmap">
       {
         "imports": {
-          "./src/approach.js": "./src/approach.js?v=journey6",
-          "./src/satellites.js": "./src/satellites.js?v=journey6",
-          "./src/moons.js": "./src/moons.js?v=journey6",
-          "./src/icons.js": "./src/icons.js?v=journey6",
-          "./src/stars.js": "./src/stars.js?v=journey6",
-          "./src/earth.js": "./src/earth.js?v=journey6",
-          "./src/motion.js": "./src/motion.js?v=journey6",
-          "./src/worlds.js": "./src/worlds.js?v=journey6",
-          "./src/catalog.js": "./src/catalog.js?v=journey6",
-          "./src/glyphs.js": "./src/glyphs.js?v=journey6",
-          "./src/saturn.js": "./src/saturn.js?v=journey6",
-          "./src/views.js": "./src/views.js?v=journey6",
+          "./src/approach.js": "./src/approach.js?v=orbits6",
+          "./src/satellites.js": "./src/satellites.js?v=orbits6",
+          "./src/moons.js": "./src/moons.js?v=orbits6",
+          "./src/icons.js": "./src/icons.js?v=orbits6",
+          "./src/stars.js": "./src/stars.js?v=orbits6",
+          "./src/earth.js": "./src/earth.js?v=orbits6",
+          "./src/motion.js": "./src/motion.js?v=orbits6",
+          "./src/worlds.js": "./src/worlds.js?v=orbits6",
+          "./src/catalog.js": "./src/catalog.js?v=orbits6",
+          "./src/glyphs.js": "./src/glyphs.js?v=orbits6",
+          "./src/saturn.js": "./src/saturn.js?v=orbits6",
+          "./src/views.js": "./src/views.js?v=orbits6",
           "three": "./vendor/three.module.js",
-          "./src/intro.js": "./src/intro.js?v=journey6",
-          "./src/state.js": "./src/state.js?v=journey6",
-          "./src/scene.js": "./src/scene.js?v=journey6",
-          "./src/models.js": "./src/models.js?v=journey6",
-          "./src/transit.js": "./src/transit.js?v=journey6",
-          "./src/nebula.js": "./src/nebula.js?v=journey6"
+          "./src/intro.js": "./src/intro.js?v=orbits6",
+          "./src/state.js": "./src/state.js?v=orbits6",
+          "./src/orrery.js": "./src/orrery.js?v=orbits6",
+          "./src/scene.js": "./src/scene.js?v=orbits6",
+          "./src/models.js": "./src/models.js?v=orbits6",
+          "./src/transit.js": "./src/transit.js?v=orbits6",
+          "./src/nebula.js": "./src/nebula.js?v=orbits6"
         }
       }
     </script>
-    <link rel="modulepreload" href="./app.js?v=journey6" />
-    <link rel="modulepreload" href="./src/intro.js?v=journey6" />
-    <link rel="modulepreload" href="./src/glyphs.js?v=journey6" />
-    <link rel="modulepreload" href="./src/scene.js?v=journey6" />
+    <link rel="modulepreload" href="./app.js?v=orbits6" />
+    <link rel="modulepreload" href="./src/intro.js?v=orbits6" />
+    <link rel="modulepreload" href="./src/glyphs.js?v=orbits6" />
+    <link rel="modulepreload" href="./src/scene.js?v=orbits6" />
     <link rel="modulepreload" href="./vendor/three.module.js" />
     <link rel="modulepreload" href="./vendor/three.core.js" />
   </head>
@@ -53,7 +54,7 @@
     </dialog>
     <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg?v=journey6" alt="" />
+        <img src="./assets/favicon.svg?v=orbits6" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
@@ -89,6 +90,21 @@
       <div id="scene"></div>
       <div id="labels" aria-label="Объекты на карте"></div>
 
+      <div
+        id="orbit-labels"
+        class="hud"
+        role="group"
+        aria-label="Объекты Солнечной системы"
+        hidden
+      ></div>
+      <div id="system-title" class="hud" hidden>
+        <h2>Солнечная система</h2>
+        <div id="speeds" role="group" aria-label="Скорость движения планет">
+          <button data-rate="1" aria-pressed="true">1x</button>
+          <button data-rate="3" aria-pressed="false">3x</button>
+          <button data-rate="10" aria-pressed="false">10x</button>
+        </div>
+      </div>
       <div class="location hud">
         <button id="return-map"><span data-icon="back"></span>К карте</button>
       </div>
@@ -168,6 +184,20 @@
 
         <dl id="readings"></dl>
         <div class="commands">
+          <button id="overview" hidden>
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <circle r="2.2" cx="12" cy="12" fill="currentColor" />
+              <ellipse cx="12" cy="12" rx="11" ry="5.3" transform="rotate(-33 12 12)" />
+              <circle cx="20" cy="6" r="1.7" fill="currentColor" /></svg
+            >Вся система
+          </button>
           <button id="object-info"><span data-icon="info"></span>Об объекте</button>
           <button id="launch"><span id="launch-label">Открыть</span></button>
           <button id="queue">
@@ -267,6 +297,10 @@
           <dd>Esc</dd>
         </div>
         <div>
+          <dt>От планеты ко всей системе</dt>
+          <dd>Вся система / Esc</dd>
+        </div>
+        <div>
           <dt>Масштаб</dt>
           <dd>+ / - / колесо</dd>
         </div>
@@ -306,6 +340,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js?v=journey6"></script>
+    <script type="module" src="./app.js?v=orbits6"></script>
   </body>
 </html>

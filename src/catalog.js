@@ -416,3 +416,8 @@ export function filterObjects(query, category = "all") {
         .includes(text),
   );
 }
+
+export function mapId(id) {
+  return solarRoute.includes(id) ? "sun" : id;
+}
+export const mapObjects = objects.filter((item) => mapId(item.id) === item.id);

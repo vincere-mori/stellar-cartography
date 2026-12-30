@@ -1,3 +1,12 @@
+import {
+  Orrery,
+  frameSystem,
+  systemDistance,
+  systemEye,
+  systemLens,
+  galaxyZoom,
+  zoomCameras,
+} from "./orrery.js";
 import { approach, flyTo, clearOrbit } from "./approach.js";
 import { MoonSystem } from "./moons.js";
 import { moonsOf } from "./satellites.js";
@@ -13,7 +22,7 @@ import {
   glow,
   blackHoleFragment,
 } from "./models.js";
-import { getObject, objects, solarRoute } from "./catalog.js";
+import { getObject, mapId, mapObjects, solarRoute } from "./catalog.js";
 
 const passageSeconds = 5.8;
 
@@ -39,6 +48,10 @@ export class SpaceScene {
     this.mode = "map";
     this.time = 0;
     this.quality = "auto";
+    this.budget = { map: 1, system: 1, orbit: 1 };
+    this.slowFrames = 0;
+    this.projected = mapObjects.map(({ id }) => ({ id }));
+    this.projectPoint = new THREE.Vector3();
     this.nextIdleFrame = 0;
     this.dragging = false;
     this.view = "full";
@@ -195,18 +208,13 @@ export class SpaceScene {
     this.lastProjection = null;
     this.width = width;
     this.height = height;
-    const dpr =
-      this.quality === "low"
-        ? 0.85
-        : this.quality === "high"
-          ? Math.min(devicePixelRatio, 2)
-          : Math.min(devicePixelRatio, 1.4);
-    if (this.renderer.getPixelRatio() !== dpr) this.renderer.setPixelRatio(dpr);
-    const canvas = this.renderer.domElement;
-    if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr))
-      this.renderer.setSize(width, height, false);
+    this.applyQuality();
     this.camera.aspect = width / height;
-    this.camera.fov = this.activeObject ? 44 : 30;
+    this.camera.fov = this.activeObject
+      ? 44
+      : this.mode === "system" || this.flight?.zoom
+        ? 28
+        : 30;
     if (
       this.activeObject &&
       solarRoute.includes(this.activeObject.id) &&
@@ -216,15 +224,25 @@ export class SpaceScene {
     )
       this.camera.setViewOffset(width, height, -width * 0.105, 0, width, height);
     else this.camera.clearViewOffset();
-    this.renderer.getDrawingBufferSize(this.blackHoleMaterial.uniforms.uResolution.value);
-    this.scene.traverse((child) => {
-      if (child.material?.uniforms?.uHeight) child.material.uniforms.uHeight.value = height * dpr;
-      if (child.material?.uniforms?.uSteps)
-        child.material.uniforms.uSteps.value =
-          this.quality === "high" ? 128 : this.quality === "low" ? 56 : 96;
-    });
     this.controls.maxDistance =
       this.mode === "map" ? Math.max(160, this.mapDistance() * 1.8) : this.system ? 120 : 65;
+    if (this.mode === "system" || this.flight?.zoom || this.flight?.galactic) {
+      this.orrery.resize(this.camera.aspect);
+      if (!this.activeObject) systemLens(this.camera);
+    }
+    if (this.mode === "system") {
+      const aspect = this.camera.aspect;
+      this.controls.maxDistance = systemDistance(aspect) * 1.8;
+      if (previousAspect) {
+        if (aspect < 1 !== previousAspect < 1) this.camera.position.copy(systemEye(aspect));
+        else
+          this.camera.position.multiplyScalar(
+            systemDistance(aspect) / systemDistance(previousAspect),
+          );
+        this.controls.update();
+      }
+      return;
+    }
     if (previousAspect && this.mode !== "flight") {
       if (this.mode === "map" && previousAspect < 0.95 !== this.camera.aspect < 0.95)
         return this.resetView();
@@ -236,17 +254,51 @@ export class SpaceScene {
     }
   }
 
+  applyQuality() {
+    const { width, height, quality } = this;
+    const view = this.activeObject ? "orbit" : this.mode === "system" ? "system" : "map";
+    const level = quality === "high" ? 2 : quality === "low" ? 0 : this.budget[view];
+    const limit = level === 0 ? 0.78 : level === 2 ? 2 : view === "orbit" ? 1.4 : 1.2;
+    const dpr = Math.min(
+      devicePixelRatio,
+      limit,
+      level === 2 ? 2 : Math.sqrt((level === 0 ? 850000 : 1800000) / (width * height)),
+    );
+    if (
+      this.renderer.getPixelRatio() !== dpr ||
+      this.renderer.domElement.width !== Math.floor(width * dpr) ||
+      this.renderer.domElement.height !== Math.floor(height * dpr)
+    ) {
+      this.renderer.setDrawingBufferSize(width, height, dpr);
+    }
+    this.renderer.getDrawingBufferSize(this.blackHoleMaterial.uniforms.uResolution.value);
+    this.galaxy.userData.setDensity(level);
+    this.background.geometry.setDrawRange(0, level === 0 ? 3100 : level === 1 ? 6200 : Infinity);
+    this.scene.traverse((child) => {
+      const uniforms = child.material?.uniforms;
+      if (uniforms?.uHeight) uniforms.uHeight.value = height * dpr;
+      if (uniforms?.uSteps) uniforms.uSteps.value = [56, 96, 128][level];
+    });
+  }
+
   setQuality(quality) {
     this.quality = quality;
+    if (quality === "auto") this.budget = { map: 1, system: 1, orbit: 1 };
     this.resize();
   }
   rotating() {
+    if (this.mode === "system") return !!this.systemSpin;
     return this.mode === "map" ? this.mapSpin : this.autoRotate;
   }
   setAutoRotate(value) {
     if (this.mode === "map") {
       this.mapSpin = value;
       this.holdUntil = 0;
+      return;
+    }
+    if (this.mode === "system") {
+      this.systemSpin = value;
+      this.controls.autoRotate = value;
       return;
     }
     this.autoRotate = value;
@@ -423,7 +475,9 @@ export class SpaceScene {
     this.motion = null;
     if (this.mode === "orbit") this.controls.minDistance = this.nearest;
     this.controls.target.set(0, 0, 0);
-    if (this.mode === "map") {
+    if (this.mode === "system") {
+      this.camera.position.copy(systemEye(this.camera.aspect));
+    } else if (this.mode === "map") {
       const d = this.mapDistance();
       if (this.camera.aspect < 0.95) this.camera.position.set(d * 0.34, d * 0.94, 0);
       else this.camera.position.set(0, d * 0.414, d * 0.91);
@@ -438,9 +492,10 @@ export class SpaceScene {
 
   select(id, origin = "sun", stops = []) {
     clearTimeout(this.warmTimer);
-    if (!this.models.has(id)) this.warmTimer = setTimeout(() => this.warm(getObject(id)), 140);
+    if (id !== "sun" && !this.models.has(id))
+      this.warmTimer = setTimeout(() => this.warm(getObject(id)), 140);
     this.lastProjection = null;
-    this.selectionRing.position.set(...getObject(id).position);
+    this.selectionRing.position.set(...getObject(mapId(id)).position);
     this.selectionRing.position.y += 0.06;
     if (this.route) {
       this.galaxy.remove(this.route);
@@ -448,7 +503,7 @@ export class SpaceScene {
     }
     this.route = new THREE.Group();
     this.galaxy.add(this.route);
-    const ids = [origin, ...stops];
+    const ids = [origin, ...stops].map(mapId);
     for (let i = 1; i < ids.length; i++) {
       if (ids[i - 1] === ids[i]) continue;
       const a = new THREE.Vector3(...getObject(ids[i - 1]).position);
@@ -475,6 +530,14 @@ export class SpaceScene {
     }
   }
 
+  forgetModel(id) {
+    const entry = this.models.get(id);
+    if (!entry) return;
+    this.models.delete(id);
+    if (entry.ready) disposeGroup(entry.model);
+    else entry.done.then(() => disposeGroup(entry.model));
+  }
+
   warm(object) {
     let entry = this.models.get(object.id);
     if (entry) return entry;
@@ -483,9 +546,8 @@ export class SpaceScene {
       const maps = [...this.models].filter(([, item]) => item.model.userData.ready);
       for (const [id, item] of maps) {
         if (maps.length < 2) break;
-        if (item.model === this.objectGroup || !item.ready) continue;
-        this.models.delete(id);
-        disposeGroup(item.model);
+        if (item.model === this.objectGroup) continue;
+        this.forgetModel(id);
         break;
       }
     }
@@ -497,8 +559,8 @@ export class SpaceScene {
       ? this.renderer.compileAsync(this.blackHoleScene, this.blackHoleCamera)
       : this.renderer.compileAsync(model, this.camera, this.scene);
     entry.done = Promise.all([task, model.userData.ready])
-      .then(() => {
-        if (this.disposed) return;
+      .then(async () => {
+        if (this.disposed || this.models.get(object.id) !== entry) return;
         const textures = new Set();
         model.traverse((child) => {
           const material = child.material;
@@ -507,10 +569,17 @@ export class SpaceScene {
             if (uniform.value?.isTexture) textures.add(uniform.value);
           }
         });
-        for (const texture of textures) this.renderer.initTexture(texture);
+        // карты дня, ночи и облаков не должны загружаться на GPU в одном кадре
+        for (const texture of textures) {
+          if (texture.image?.decode) await texture.image.decode();
+          if (!this.paused && textures.size > 1) await new Promise(requestAnimationFrame);
+          if (this.disposed || this.models.get(object.id) !== entry) return;
+          this.renderer.initTexture(texture);
+        }
         entry.ready = true;
       })
       .catch((error) => {
+        if (this.disposed || this.models.get(object.id) !== entry) return;
         console.error(error);
         entry.ready = true;
         this.callbacks.onError("Не удалось загрузить модель. Проверьте соединение.");
@@ -528,6 +597,255 @@ export class SpaceScene {
     );
     system.show = true;
     return system;
+  }
+
+  startGalaxy(back) {
+    clearTimeout(this.warmTimer);
+    this.ensureSystem().resize(this.camera.aspect);
+    if (back) {
+      this.overviewEye = { position: this.camera.position.clone(), aspect: this.camera.aspect };
+    } else {
+      this.mapView = {
+        position: this.camera.position.clone(),
+        target: this.controls.target.clone(),
+        aspect: this.camera.aspect,
+      };
+    }
+    this.galaxy.visible = true;
+    this.scene.background = this.sky;
+    this.galaxy.updateMatrixWorld();
+    this.orrery.fade(null, 0);
+    this.controls.enabled = false;
+    this.controls.autoRotate = false;
+    this.selectionRing.visible = false;
+    this.flight = {
+      galactic: true,
+      back,
+      progress: 0,
+      sun: this.worldPosition(getObject("sun")),
+      map: new THREE.PerspectiveCamera(30, this.camera.aspect, 0.1, 1200),
+      wide: new THREE.PerspectiveCamera(28, this.camera.aspect, 0.1, 60000),
+    };
+    this.mode = "flight";
+    this.lastFrame = performance.now();
+  }
+
+  galaxyFrame(seconds) {
+    const f = this.flight;
+    f.progress = Math.min(1, f.progress + Math.min(seconds, 0.14) / 3.8);
+    if (f.progress === 1 || this.reducedMotion) {
+      this.finishFlight();
+      this.renderObject();
+      return;
+    }
+    const t = f.back ? 1 - f.progress : f.progress;
+    const aspect = this.camera.aspect;
+    const { map, wide, sun } = f;
+    if (aspect !== map.aspect) {
+      map.aspect = wide.aspect = aspect;
+      map.updateProjectionMatrix();
+      wide.updateProjectionMatrix();
+    }
+    const { position, target } = this.mapOrigin();
+    const veil = galaxyZoom(t, map, position, target, sun, wide, this.savedEye(aspect));
+    const { layer, curtain } = this.orrery;
+    if (!this.still) this.orrery.update(seconds);
+    this.background.material.uniforms.uTime.value = this.time;
+    const opacity = this.background.material.uniforms.uOpacity;
+    if (veil < 0.99) {
+      opacity.value = 0.75;
+      this.renderer.render(this.scene, map);
+    } else this.renderer.clear();
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    if (veil > 0) {
+      curtain.material.uniforms.alpha.value = veil;
+      this.renderer.render(curtain, wide);
+      this.background.position.copy(wide.position);
+      opacity.value = veil;
+      this.renderer.render(this.background, wide);
+      this.background.position.set(0, 0, 0);
+    }
+    this.orrery.appear(t, wide.position.length());
+    this.renderer.render(layer, wide);
+    this.renderer.autoClear = true;
+  }
+
+  mapOrigin() {
+    const aspect = this.camera.aspect;
+    const saved = this.mapView;
+    if (!saved || aspect < 0.95 !== saved.aspect < 0.95) {
+      const d = this.mapDistance();
+      const position =
+        aspect < 0.95
+          ? new THREE.Vector3(d * 0.34, d * 0.94, 0)
+          : new THREE.Vector3(0, d * 0.414, d * 0.91);
+      return { position, target: new THREE.Vector3() };
+    }
+    const limit = aspect < 0.95 ? 38 / 52 : 1.83;
+    const ratio = Math.min(limit, saved.aspect) / Math.min(limit, aspect);
+    const position = saved.position
+      .clone()
+      .sub(saved.target)
+      .multiplyScalar(ratio)
+      .add(saved.target);
+    return { position, target: saved.target };
+  }
+  ensureSystem() {
+    if (!this.orrery) this.orrery = new Orrery();
+    return this.orrery;
+  }
+
+  showSystem() {
+    clearTimeout(this.warmTimer);
+    if (this.mode === "map")
+      this.mapView = {
+        position: this.camera.position.clone(),
+        target: this.controls.target.clone(),
+        aspect: this.camera.aspect,
+      };
+    this.releasePassage(true);
+    this.clearMoons();
+    if (this.objectGroup) this.scene.remove(this.objectGroup);
+    this.objectGroup = null;
+    this.activeObject = null;
+    this.flight = null;
+    this.motion = null;
+    this.mode = "system";
+    this.galaxy.visible = false;
+    this.scene.background = new THREE.Color(0x030710);
+    this.background.material.uniforms.uOpacity.value = 1;
+    this.ensureSystem().fade(null, 0);
+    this.controls.target.set(0, 0, 0);
+    this.controls.enabled = true;
+    this.controls.autoRotate = this.systemSpin || false;
+    this.controls.minDistance = 58;
+    this.controls.minPolarAngle = 0.06;
+    this.controls.maxPolarAngle = 1.36;
+    this.resize();
+    const aspect = this.camera.aspect;
+    this.camera.position.copy(this.savedEye(aspect));
+    this.controls.update();
+    this.lastFrame = this.fpsStart = performance.now();
+    this.frames = 0;
+    this.slowFrames = 0;
+  }
+
+  savedEye(aspect) {
+    const saved = this.overviewEye;
+    if (!saved || aspect < 1 !== saved.aspect < 1) return systemEye(aspect);
+    return saved.position
+      .clone()
+      .multiplyScalar(systemDistance(aspect) / systemDistance(saved.aspect));
+  }
+
+  startOverview(f, back) {
+    this.ensureSystem().resize(this.camera.aspect);
+    if (!back) this.overviewEye = { position: f.start.clone(), aspect: this.camera.aspect };
+    const wide = new THREE.PerspectiveCamera(28, this.camera.aspect, 0.08, 1200);
+    const orientation = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(1, 0, 0),
+      -Math.atan(0.3),
+    );
+    f.zoom = {
+      back,
+      wide,
+      sky: wide.clone(),
+      orientation,
+      body: this.orrery.bodies.get(f.object.id),
+    };
+    if (!back) return;
+    const zoom = f.zoom;
+    if (f.target.lengthSq() > 0.0001 || this.system?.wide) {
+      const eye = new THREE.Vector3(0, 0.3, 1).multiplyScalar(this.orbitDistance(f.object));
+      zoom.exit = approach(
+        f.start,
+        f.target,
+        new THREE.Vector3(),
+        eye,
+        this.system?.axis || new THREE.Vector3(0, 1, 0),
+        this.system?.focus || null,
+        this.nearest,
+      );
+      if (this.system) {
+        this.system.focus = null;
+        this.system.show = false;
+      }
+    } else {
+      orientation.copy(this.camera.quaternion);
+      zoom.distance = this.camera.position.length() * Math.min(1, this.camera.aspect);
+    }
+  }
+
+  renderSystem(camera) {
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderer.render(this.orrery.layer, camera);
+    this.renderer.autoClear = true;
+  }
+
+  flySystem(elapsed) {
+    const f = this.flight;
+    const { back, wide, sky, body, orientation, exit, distance } = f.zoom;
+    const dt = Math.min(0.14, elapsed);
+    if (exit) {
+      if (exit.source) exit.origin.copy(exit.source.body.position);
+      flyTo(exit, (dt * exit.duration) / 1.75, this.camera.position, this.controls.target);
+      this.camera.lookAt(this.controls.target);
+      if (exit.t === 1) f.zoom.exit = null;
+      this.renderObject();
+      return;
+    }
+    f.progress = Math.min(f.entry.ready || back ? 1 : 0.065, f.progress + dt / 3.65);
+    if (f.progress === 1) {
+      this.finishFlight();
+      this.renderObject();
+      return;
+    }
+    const t = back ? 1 - f.progress : f.progress;
+    const camera = this.camera;
+    if (!this.still) this.orrery.update(dt * (1 - THREE.MathUtils.smoothstep(t, 0, 0.45)));
+    this.background.material.uniforms.uTime.value = this.time;
+    if (!back && !f.prepared) {
+      if (!f.entry.ready || t < 0.066) {
+        this.renderObject();
+        this.renderSystem(camera);
+        return;
+      }
+      this.prepareOrbit(f.object);
+      f.prepared = true;
+    }
+    wide.aspect = camera.aspect;
+    wide.updateProjectionMatrix();
+    systemLens(wide);
+    const eye = this.savedEye(camera.aspect);
+    const end = distance
+      ? distance / Math.min(camera.aspect, 1)
+      : this.orbitDistance(f.object) * Math.hypot(1, 0.3);
+    const offset = camera.view?.enabled ? 0.21 : 0;
+    zoomCameras(t, wide, eye, body, camera, orientation, end, offset);
+    this.orrery.fade(f.object.id, t);
+    // звёздное поле сохраняет направление, пока меняется масштаб двух моделей
+    const k = THREE.MathUtils.smootherstep(t, 0, 1);
+    sky.aspect = camera.aspect;
+    sky.fov = THREE.MathUtils.lerp(28, 44, k);
+    sky.updateProjectionMatrix();
+    sky.projectionMatrix.elements[8] = -offset * k;
+    sky.projectionMatrix.elements[9] = wide.projectionMatrix.elements[9] * (1 - k);
+    sky.quaternion.copy(camera.quaternion);
+    sky.position.copy(camera.position).multiplyScalar(THREE.MathUtils.smoothstep(t, 0.65, 1));
+    this.background.layers.set(1);
+    sky.layers.set(1);
+    this.renderer.render(this.background, sky);
+    const colour = this.scene.background;
+    this.scene.background = null;
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderObject();
+    this.renderer.autoClear = true;
+    this.scene.background = colour;
+    this.background.layers.set(0);
+    if (t < 0.65) this.renderSystem(wide);
   }
 
   startPassage(flight) {
@@ -650,6 +968,14 @@ export class SpaceScene {
   }
 
   releasePassage(cancelled) {
+    const flight = this.flight;
+    if (
+      cancelled &&
+      flight?.entry &&
+      !flight.entry.ready &&
+      flight.entry.model !== this.objectGroup
+    )
+      this.forgetModel(flight.object.id);
     const pair = this.flight?.pair;
     if (!pair) return;
     if (!cancelled && this.activeObject.id === "moon" && this.flight.object.id === "earth")
@@ -664,11 +990,13 @@ export class SpaceScene {
 
   travel(elapsed) {
     const flight = this.flight;
+    if (flight.galactic) return this.galaxyFrame(elapsed);
     if (this.reducedMotion) {
       this.finishFlight();
       this.renderObject();
       return;
     }
+    if (flight.zoom) return this.flySystem(elapsed);
     if (flight.pair) return this.flyBetween(elapsed);
     const p = advanceFlight(flight.progress, elapsed, flight.entry.ready);
     flight.progress = p;
@@ -715,9 +1043,9 @@ export class SpaceScene {
   }
 
   snapshot() {
-    if (this.mode !== "orbit") return;
+    if (this.mode !== "orbit" && this.mode !== "system") return;
     this.renderObject();
-    const name = this.activeObject.id;
+    const name = this.activeObject?.id || "system";
     this.renderer.domElement.toBlob((blob) => {
       if (!blob) return;
       const link = document.createElement("a");
@@ -728,8 +1056,9 @@ export class SpaceScene {
     });
   }
 
-  startFlight(object) {
+  startFlight(object, back = false) {
     if (this.flight) return;
+    clearTimeout(this.warmTimer);
     if (this.mode === "map")
       this.mapView = {
         position: this.camera.position.clone(),
@@ -751,7 +1080,9 @@ export class SpaceScene {
       fromMap: this.mode === "map",
       prepared: false,
     };
-    if (
+    if (back || (this.mode === "system" && solarRoute.includes(object.id)))
+      this.startOverview(this.flight, back);
+    else if (
       !this.reducedMotion &&
       this.mode === "orbit" &&
       this.activeObject.id !== object.id &&
@@ -798,6 +1129,17 @@ export class SpaceScene {
   finishFlight(preview = false) {
     if (!this.flight) return;
     const flight = this.flight;
+    if (flight.galactic && flight.back) {
+      this.showMap();
+      this.callbacks.onMap();
+      return;
+    }
+    if (flight.galactic || flight.zoom?.back) {
+      this.showSystem();
+      this.callbacks.onOverview();
+      return;
+    }
+    if (flight.zoom) this.camera.updateProjectionMatrix();
     if (!preview && !flight.entry.ready && flight.entry.model.userData.ready) {
       if (!flight.skipping) {
         flight.skipping = true;
@@ -833,43 +1175,44 @@ export class SpaceScene {
     this.scene.background = this.sky;
     this.background.material.uniforms.uOpacity.value = 0.75;
     this.activeObject = null;
-    if (this.quality === "auto" && this.renderer.getPixelRatio() < 0.9) this.resize();
+    this.applyQuality();
     this.camera.fov = 30;
     this.camera.clearViewOffset();
     this.galaxy.visible = true;
+    this.selectionRing.visible = true;
     this.controls.enabled = true;
     this.controls.autoRotate = false;
     this.controls.minDistance = 40;
     this.controls.maxDistance = Math.max(160, this.mapDistance() * 1.8);
     this.controls.minPolarAngle = 0.12;
     this.controls.maxPolarAngle = Math.PI * 0.48;
-    if (this.mapView && this.mapView.aspect < 0.95 === this.camera.aspect < 0.95) {
-      const limit = this.camera.aspect < 0.95 ? 38 / 52 : 1.83;
-      this.controls.target.copy(this.mapView.target);
-      const ratio = Math.min(limit, this.mapView.aspect) / Math.min(limit, this.camera.aspect);
-      this.camera.position
-        .copy(this.mapView.position)
-        .sub(this.mapView.target)
-        .multiplyScalar(ratio)
-        .add(this.mapView.target);
-      this.controls.update();
-    } else this.resetView();
+    const { position, target } = this.mapOrigin();
+    this.controls.target.copy(target);
+    this.camera.position.copy(position);
+    this.controls.update();
+    this.lastProjection = null;
+    this.lastFrame = this.fpsStart = performance.now();
+    this.frames = this.slowFrames = 0;
   }
 
   worldPosition(object) {
-    return new THREE.Vector3(...object.position).applyMatrix4(this.galaxy.matrixWorld);
+    return new THREE.Vector3(...getObject(mapId(object.id)).position).applyMatrix4(
+      this.galaxy.matrixWorld,
+    );
   }
 
   projectLabels() {
-    return objects.map((object) => {
-      const point = this.worldPosition(object).project(this.camera);
-      return {
-        id: object.id,
-        x: (point.x * 0.5 + 0.5) * this.width,
-        y: (-point.y * 0.5 + 0.5) * this.height,
-        visible: point.z > -1 && point.z < 1 && Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1,
-      };
-    });
+    for (const [i, object] of mapObjects.entries()) {
+      const p = this.projectPoint
+        .set(...object.position)
+        .applyMatrix4(this.galaxy.matrixWorld)
+        .project(this.camera);
+      const item = this.projected[i];
+      item.x = (p.x * 0.5 + 0.5) * this.width;
+      item.y = (-p.y * 0.5 + 0.5) * this.height;
+      item.visible = p.z > -1 && p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
+    }
+    return this.projected;
   }
 
   renderObject() {
@@ -877,7 +1220,13 @@ export class SpaceScene {
       this.camera.updateMatrixWorld();
       this.blackHoleMaterial.uniforms.uTime.value = this.bodyTime;
       this.renderer.render(this.blackHoleScene, this.blackHoleCamera);
-    } else this.renderer.render(this.scene, this.camera);
+    } else {
+      if (this.mode === "system" || (this.flight?.zoom && !this.activeObject))
+        this.background.position.copy(this.camera.position);
+      this.renderer.render(this.scene, this.camera);
+      this.background.position.set(0, 0, 0);
+      if (this.mode === "system") this.renderSystem(this.camera);
+    }
   }
 
   frame(now) {
@@ -898,21 +1247,18 @@ export class SpaceScene {
       this.callbacks.onFPS(fps);
       this.frames = 0;
       this.fpsStart = now;
-      if (
-        this.mode === "orbit" &&
-        this.quality === "auto" &&
-        fps < 27 &&
-        this.renderer.getPixelRatio() > 0.9
-      ) {
-        this.renderer.setPixelRatio(0.85);
-        this.renderer.setSize(this.width, this.height, false);
-        this.renderer.getDrawingBufferSize(this.blackHoleMaterial.uniforms.uResolution.value);
-        this.scene.traverse((child) => {
-          if (child.material?.uniforms?.uSteps) child.material.uniforms.uSteps.value = 68;
-          if (child.material?.uniforms?.uHeight)
-            child.material.uniforms.uHeight.value = this.height * 0.85;
-        });
+      if (!this.flight && this.quality === "auto" && this.budget[this.mode] === 1) {
+        this.slowFrames = fps < 39 ? this.slowFrames + 1 : 0;
+        if (this.slowFrames >= 2 || fps < 24) {
+          this.budget[this.mode] = 0;
+          this.slowFrames = 0;
+          this.applyQuality();
+        }
       }
+    }
+    if (this.mode === "system") {
+      if (!this.still) this.orrery.update(elapsed);
+      this.background.material.uniforms.uTime.value = this.time;
     }
     if (this.mode === "orbit") this.background.material.uniforms.uTime.value = this.time;
     if (this.objectGroup) {
@@ -942,6 +1288,12 @@ export class SpaceScene {
       }
     }
     this.camera.updateMatrixWorld();
+    if (this.mode === "system")
+      this.callbacks.onBodies(
+        frameSystem(this.orrery, this.camera, this.width, this.height),
+        this.width,
+        this.height,
+      );
     if (this.system && this.mode === "orbit")
       this.system.project(
         this.camera,
@@ -976,7 +1328,8 @@ export class SpaceScene {
         this.labelHeight !== this.height
       ) {
         this.callbacks.onLabels(this.projectLabels(), this.width, this.height);
-        this.lastProjection = this.camera.matrixWorld.clone();
+        this.lastProjection ??= new THREE.Matrix4();
+        this.lastProjection.copy(this.camera.matrixWorld);
         this.labelWidth = this.width;
         this.labelHeight = this.height;
       }
@@ -995,6 +1348,10 @@ export class SpaceScene {
     this.controls.dispose();
     document.removeEventListener("visibilitychange", this.visibilityHandler);
     this.motionQuery.removeEventListener("change", this.motionHandler);
+    if (this.orrery) {
+      disposeGroup(this.orrery.layer);
+      disposeGroup(this.orrery.curtain);
+    }
     this.sky.dispose();
     disposeGroup(this.scene);
     for (const entry of this.models.values())

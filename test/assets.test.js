@@ -48,7 +48,7 @@ test("browser module imports resolve without a bundler or CDN", async () => {
 
 test("map markers and the star field are available offline", async () => {
   for (const { id } of objects) await access(resolve(root, "assets", id + ".webp"));
-  for (const name of ["deep.webp", "milky-way.webp"]) await access(resolve(root, "assets", name));
+  for (const name of ["deep.webp", "milky-way.webp", "orbits.webp"]) await access(resolve(root, "assets", name));
 });
 
 test("all full resolution globes have local textures", async () => {

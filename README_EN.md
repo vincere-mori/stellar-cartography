@@ -9,11 +9,19 @@
 
 [![Milky Way chart](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
+## [Solar System](https://vincere-mori.github.io/stellar-cartography/#system)
+
+Select the Sun on the map to see all eight orbits. Choose a planet in the scene or on the scale below it. **Вся система** restores the previous angle, and **Карта** zooms out to the Milky Way.
+
+[![Planetary orbits and the asteroid belt](docs/system.jpg)](https://vincere-mori.github.io/stellar-cartography/#system)
+
+Press A to pause or resume. Use 1x, 3x or 10x to change the speed. Sizes, distances and orbital periods are compressed. The overview uses a [single texture atlas](scripts/orbits.py). Selecting a planet loads its detailed model.
+
 ## Between planets
 
 Open [Earth](https://vincere-mori.github.io/stellar-cartography/#earth/full) and select Saturn on the scale at the bottom. Earth and the Moon recede as Saturn's rings and moons come into view. Distances are compressed to keep both planets in the frame.
 
-Use **Планеты** to open the planet selected on the map or return to the last planet you visited. Swipe the scale on a phone to see the other destinations.
+Swipe the scale on a phone to see the other destinations.
 
 [![Flight from Earth to Saturn](docs/flight.jpg)](https://vincere-mori.github.io/stellar-cartography/#earth/full)
 
@@ -74,7 +82,7 @@ Compare Jupiter’s [Great Red Spot](https://vincere-mori.github.io/stellar-cart
   <a href="https://vincere-mori.github.io/stellar-cartography/#neptune/full"><img src="docs/neptune.jpg" alt="Neptune" width="49%"></a>
 </p>
 
-Hover over a glyph to pause the map. Double-click it to visit an object. On a phone, tap a glyph and choose **Открыть**. The interface is in Russian.
+Hover over a thumbnail to pause the map. Double-click it to visit an object. On a phone, tap a thumbnail and choose **Открыть**. The interface is in Russian.
 
 Start at [Saturn's rings](https://vincere-mori.github.io/stellar-cartography/#saturn/rings). The wide dark gap is the Cassini Division. Switch to the [north pole](https://vincere-mori.github.io/stellar-cartography/#saturn/north) to see the hexagon around the polar vortex.
 
@@ -123,7 +131,7 @@ Press **Enter** after arrival to move to the next stop. Cancelling a flight keep
 | / | Search the catalog |
 | 0 / H | Reset camera / hide controls |
 | A | Pause or resume the animation |
-| P | Save a PNG from orbit |
+| P | Save a PNG of the system or a close-up |
 
 Six planets have 12 orbiting moons, including Earth’s Moon. Orbits are compressed, moons enlarged and motion accelerated. The info panels use [orbital distances and periods](https://ssd.jpl.nasa.gov/sats/elem/sep.html). Press A to pause motion while keeping control of the camera.
 

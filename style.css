@@ -247,48 +247,54 @@ nav b {
   color: #c6fff1;
   isolation: isolate;
 }
-.marker i,
-.marker:before,
-.marker:after {
-  pointer-events: none;
+
+.marker img {
   position: absolute;
-  content: "";
-  border-radius: 50%;
+  width: 127%;
+  aspect-ratio: 1;
+  max-width: none;
+  mask-image: radial-gradient(closest-side, #000 40%, transparent 100%);
+  filter: drop-shadow(0 1px 5px #000);
 }
-.marker i {
-  inset: 8px;
-  background: radial-gradient(#0b292d 25%, #0a1a1bbd 68%, transparent);
-  border: 1px solid #b8efdb70;
-  box-shadow: 0 0 18px #78fad641;
-  z-index: -1;
+.marker[data-object="sun"] img,
+.marker[data-object="sgr-a"] img {
+  width: 154%;
+}
+.marker[data-object="sgr-a"] img {
+  filter: brightness(0.87) contrast(1.33);
+}
+.marker[data-object="sun"] i {
+  position: absolute;
+  inset: 26% -25%;
+  border: 1px solid #ecd79a99;
+  border-radius: 50%;
+  transform: rotate(-22deg);
+}
+.marker[data-object="sun"] i:before,
+.marker[data-object="sun"] i:after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 36%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #acd8f5;
+  box-shadow: 0 0 6px #aaccee;
+}
+.marker[data-object="sun"] i:after {
+  left: auto;
+  top: 46%;
+  right: -2px;
+  background: #ffdc9a;
 }
 .marker:before {
-  inset: 5px;
-  border: 1px solid #abf3e5a1;
-  border-left-color: transparent;
-  border-right-color: transparent;
-  transform: rotate(34deg);
-}
-.marker:after {
-  inset: 0;
-  background: radial-gradient(#92fff55e, transparent 68%);
-  z-index: -2;
-}
-.marker .glyph {
-  width: 16px;
-  height: 21px;
-  stroke-width: 1.8;
-  filter: drop-shadow(0 0 3px #56efcecd);
-}
-.marker.here i:after {
   content: "";
   position: absolute;
-  bottom: calc(100% + 4px);
-  left: calc(50% - 2px);
-  width: 4px;
-  height: 4px;
-  background: var(--ice);
-  transform: rotate(45deg);
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  transform: rotate(34deg);
 }
 .marker b:empty {
   display: none;
@@ -326,18 +332,6 @@ nav b {
 }
 .marker:is([aria-pressed="true"], :hover, :focus-visible) span {
   color: #ffe5ac;
-}
-.marker:is([aria-pressed="true"], :hover, :focus-visible) i {
-  border: 1px solid var(--gold);
-  background: #241d12ed;
-  box-shadow:
-    0 0 17px #ffda7875,
-    inset 0 0 14px #e3a03d40;
-}
-.marker:is([aria-pressed="true"], :hover, :focus-visible) .glyph {
-  width: 20px;
-  height: 28px;
-  filter: drop-shadow(0 0 5px #edbc64a8);
 }
 .marker:is([aria-pressed="true"], :hover, :focus-visible):before {
   inset: 3px;
@@ -420,7 +414,7 @@ nav b {
   opacity: 1;
 }
 body:not([data-mode="map"]) #labels,
-body:not([data-mode="orbit"]) :is(#snapshot, #motion),
+body:not([data-mode="orbit"], [data-mode="system"]) :is(#snapshot, #motion),
 body[data-mode="flight"] :is(footer, .tools),
 .cinematic :is(header, footer, #labels, .hud) {
   display: none;
@@ -1031,18 +1025,12 @@ dd {
     width: 38px;
     height: 38px;
   }
-  .marker i {
-    inset: 5px;
-  }
   .marker:before {
     inset: 2px;
   }
   .marker:is([aria-pressed="true"], :hover, :focus-visible) {
     width: 44px;
     height: 44px;
-  }
-  .marker:is([aria-pressed="true"], :hover, :focus-visible) .glyph {
-    height: 23px;
   }
   .marker:is([aria-pressed="true"], :hover, :focus-visible):before {
     inset: 0;
@@ -2991,5 +2979,231 @@ header:after {
   }
   header:after {
     bottom: 24px;
+  }
+}
+
+#system-title {
+  position: absolute;
+  left: var(--gap);
+  top: clamp(90px, 14vh, 166px);
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 6px;
+  text-shadow: 0 1px 12px #000;
+}
+#system-title h2 {
+  margin: 0;
+  color: #ffedc9;
+  font: 500 clamp(28px, 2.8vw, 54px)/1.05 var(--serif);
+  letter-spacing: 0.01em;
+}
+#speeds {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#speeds button {
+  position: relative;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  width: 44px;
+  min-height: 36px;
+  color: #adc2ca;
+  padding: 0;
+}
+#speeds button:is(:hover, [aria-pressed="true"]) {
+  color: #f2d598;
+}
+#speeds [aria-pressed="true"]:after {
+  content: "";
+  position: absolute;
+  inset: auto 5px 2px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+#speeds:before,
+#speeds:after {
+  content: "";
+  width: 26px;
+  height: 1px;
+  background: linear-gradient(90deg, #d4b5819e, transparent);
+}
+#speeds:before {
+  transform: scaleX(-1);
+}
+.overview:not(.cinematic) footer {
+  inset: auto 0 0;
+  height: var(--rail);
+  padding: 0;
+  background: linear-gradient(transparent, #030810d9 70%);
+}
+.overview footer :is(.folio, #views) {
+  display: none;
+}
+.solar .commands {
+  column-gap: 12px;
+}
+@media (min-width: 1000px) and (min-height: 541px) {
+  .solar .folio {
+    width: clamp(315px, 26vw, 410px);
+  }
+  .solar .commands {
+    column-gap: 10px;
+  }
+  .solar .commands button {
+    font-size: 12px;
+  }
+}
+.solar #overview {
+  color: #eed6a4;
+}
+.solar #overview svg {
+  width: 21px;
+  color: inherit;
+}
+#orbit-labels {
+  position: absolute;
+  inset: 0 0 var(--lift);
+  overflow: hidden;
+}
+#orbit-labels button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42px;
+  height: 42px;
+  min-height: 0;
+  color: #e1e8e7;
+  padding: 0;
+  transition: color 0.2s;
+  will-change: transform;
+}
+#orbit-labels button span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font: 500 clamp(17px, 1.4vw, 24px)/1 var(--serif);
+  letter-spacing: 0.025em;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 3px #000,
+    0 0 10px #000;
+  padding: 4px;
+}
+#orbit-labels button.crowded:not(:hover, :focus-visible) span {
+  visibility: hidden;
+}
+#orbit-labels button:is(:hover, :focus-visible) {
+  color: var(--gold);
+  z-index: 2;
+}
+#orbit-labels button:is(:hover, :focus-visible) span {
+  background: #02070eb3;
+}
+#orbit-labels button:is(:hover, :focus-visible):before {
+  content: "";
+  width: 38px;
+  height: 38px;
+  border-radius: 100%;
+  border: 1px solid;
+  border-color: #fbd896 transparent;
+  transform: rotate(-35deg);
+}
+.system-zoom #flight-sigil,
+.system-zoom .crossing {
+  display: none;
+}
+.system-zoom .location {
+  top: 20px;
+}
+.system-zoom {
+  --lift: clamp(82px, 13vh, 135px);
+}
+@media (max-width: 999px), (max-height: 540px) {
+  .solar #launch:not([data-parent], [data-next]),
+  .solar .commands:has(#launch[data-parent]) #queue {
+    display: none;
+  }
+  .solar .commands {
+    gap: 0 11px;
+  }
+}
+@media (max-width: 760px) {
+  .system-zoom {
+    --lift: 145px;
+  }
+  #system-title {
+    inset: 90px 7% auto;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #system-title h2 {
+    font-size: 25px;
+  }
+  #speeds button {
+    width: 35px;
+  }
+  #speeds:before,
+  #speeds:after {
+    display: none;
+  }
+  #orbit-labels button span {
+    font-size: 15px;
+  }
+  .solar .commands button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 540px) {
+  #system-title {
+    inset: 155px 5% auto;
+  }
+  .overview {
+    --lift: 145px;
+  }
+  #orbit-labels button {
+    width: 33px;
+    height: 33px;
+  }
+  .solar .commands {
+    gap: 0 7px;
+  }
+}
+@media (max-height: 680px) and (orientation: portrait) {
+  .system-zoom,
+  .overview {
+    --lift: 124px;
+  }
+  #system-title {
+    inset: 137px 4% auto;
+  }
+  #system-title h2 {
+    font-size: 22px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .system-zoom {
+    --lift: 48px;
+  }
+  #system-title {
+    inset: 55px auto auto 14px;
+    flex-direction: column;
+    gap: 1px;
+  }
+  #system-title h2 {
+    font-size: 20px;
+  }
+  #speeds button {
+    width: 31px;
+    font-size: 11px;
+  }
+  #speeds:before,
+  #speeds:after {
+    display: none;
+  }
+  #orbit-labels button span {
+    font-size: 14px;
   }
 }

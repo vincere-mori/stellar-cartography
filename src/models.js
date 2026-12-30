@@ -34,9 +34,14 @@ export function particles(positions, colors, sizes, opacity = 1, soft = false) {
         vColor=color*(.82+.18*sin(uTime*(.8+seed*2.2)+seed*6.283)); vec4 mv=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*mv; gl_PointSize=clamp(size*uHeight/max(1.,-mv.z),1.,100.); }`,
     fragmentShader: `varying vec3 vColor; uniform float uOpacity; uniform float uSoft;
-      void main(){float d=length(gl_PointCoord-.5)*2.; if(d>1.)discard;
-        float a=mix(exp(-d*d*7.)+.12*exp(-d*3.),exp(-d*d*5.)*.45,uSoft);
-        a*=1.-smoothstep(.65,1.,d);gl_FragColor=vec4(vColor,a*uOpacity);}`,
+      void main(){
+        vec2 v=gl_PointCoord*2.-1.;
+        float r=dot(v,v);
+        float core=max(1.-r,0.);
+        float a=core*core;
+        a*=a;
+        gl_FragColor=vec4(vColor,a*mix(1.12*a+.045,.45,uSoft)*uOpacity);
+      }`,
     transparent: true,
     depthWrite: false,
     vertexColors: true,
@@ -119,14 +124,14 @@ export async function makeGalaxy() {
     new URL("../assets/milky-way.webp", import.meta.url).href,
   );
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 2;
   const disk = new THREE.Mesh(
     new THREE.PlaneGeometry(96, 96),
     new THREE.MeshBasicMaterial({
       map: texture,
       color: "#dbf9ef",
       blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
       transparent: true,
       depthWrite: false,
       opacity: 0.79,
@@ -150,7 +155,7 @@ export async function makeGalaxy() {
     dust = [new THREE.Color("#b2889e"), new THREE.Color("#628c96")];
   for (let i = 0; i < 39000; i++) {
     if (i && i % 6000 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
-    const bulge = i < 5200;
+    const bulge = i % 15 < 2;
     const r = bulge ? Math.pow(random(), 1.4) * 9 : 3 + Math.pow(random(), 0.75) * 37;
     const arm = i % 4;
     const scatter = random() + random() + random() - 1.5;
@@ -182,8 +187,18 @@ export async function makeGalaxy() {
       dustSizes.push(0.9 + random() * 2.1);
     }
   }
-  group.add(particles(dustPositions, dustColors, dustSizes, 0.17, true));
-  group.add(particles(positions, colors, sizes, 0.84));
+  const haze = particles(dustPositions, dustColors, dustSizes, 0.17, true);
+  const stars = particles(positions, colors, sizes, 0.84);
+  group.add(haze, stars);
+  group.userData.setDensity = (level) => {
+    // сохраняем яркость рукавов при меньшем числе частиц
+    const count = level === 2 ? 1 : level === 1 ? 0.6 : 0.32;
+    const mist = level === 2 ? 1 : level === 1 ? 0.44 : 0.18;
+    stars.geometry.setDrawRange(0, Math.floor(sizes.length * count));
+    haze.geometry.setDrawRange(0, Math.floor(dustSizes.length * mist));
+    stars.material.uniforms.uOpacity.value = 0.84 / Math.sqrt(count);
+    haze.material.uniforms.uOpacity.value = 0.17 / Math.sqrt(mist);
+  };
   const core = glow("#e8c497", 22, 0.32);
   core.position.y = 0.5;
   group.add(core);
