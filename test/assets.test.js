@@ -10,12 +10,15 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 test("the static entry point and CSS only reference existing local assets", async () => {
   const html = await readFile(resolve(root, "index.html"), "utf8");
   const css = await readFile(resolve(root, "style.css"), "utf8");
+  const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]+?)<\/script>/)[1]);
   const paths = [
     ...html.matchAll(/(?:src|href)="(\.\/[^"#]+)"/g),
     ...css.matchAll(/url\(['"](\.\/[^'"]+)['"]\)/g),
   ].map((match) => match[1]);
   assert.ok(paths.length > 5);
-  for (const path of paths) await access(resolve(root, path));
+  for (const path of [...paths, ...Object.values(imports)]) {
+    await access(resolve(root, path.split("?")[0]));
+  }
   assert.doesNotMatch(html, /(?:src|href)="https?:\/\//);
   await access(resolve(root, ".nojekyll"));
 });

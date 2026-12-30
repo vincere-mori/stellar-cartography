@@ -9,10 +9,19 @@
       content="Проложите маршрут по Млечному Пути и рассмотрите звёзды, Сатурн, туманности и Стрелец A* в 3D."
     />
     <title>Stellar Cartography</title>
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=89d4d7f" />
+    <link rel="stylesheet" href="./style.css?v=89d4d7f" />
     <script type="importmap">
-      { "imports": { "three": "./vendor/three.module.js" } }
+      {
+        "imports": {
+          "three": "./vendor/three.module.js",
+          "./src/intro.js": "./src/intro.js?v=89d4d7f",
+          "./src/state.js": "./src/state.js?v=89d4d7f",
+          "./src/scene.js": "./src/scene.js?v=89d4d7f",
+          "./src/models.js": "./src/models.js?v=89d4d7f",
+          "./src/nebula.js": "./src/nebula.js?v=89d4d7f"
+        }
+      }
     </script>
   </head>
   <body data-mode="map">
@@ -23,7 +32,7 @@
     </dialog>
     <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg" alt="" />
+        <img src="./assets/favicon.svg?v=89d4d7f" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
@@ -243,6 +252,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=89d4d7f"></script>
   </body>
 </html>
