@@ -2,16 +2,13 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#090d12" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101921" />
     <meta
       name="description"
-      content="Исследуйте Млечный Путь: выбирайте звёзды, планеты и туманности, отправляйтесь в полёт и рассматривайте их в 3D."
+      content="Проложите маршрут по Млечному Пути и рассмотрите звёзды, Сатурн, туманности и Стрелец A* в 3D."
     />
-    <title>Stellar Cartography | Млечный Путь</title>
+    <title>Stellar Cartography</title>
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
     <link rel="stylesheet" href="./style.css" />
     <script type="importmap">
@@ -20,358 +17,251 @@
   </head>
   <body data-mode="map">
     <dialog id="intro" aria-labelledby="intro-title">
-      <div class="intro-top">
-        <span>SC / DEEP SPACE NETWORK</span><span>01 / NAVIGATION</span>
-      </div>
-      <div class="intro-center">
-        <div class="intro-radar" aria-hidden="true">
-          <i></i><b></b><span>+</span>
-        </div>
-        <p class="intro-eyebrow">MILKY WAY EXPLORATION SYSTEM</p>
-        <h1 id="intro-title">STELLAR<br /><span>CARTOGRAPHY</span></h1>
-        <div class="intro-terminal" aria-hidden="true">
-          <p class="intro-log">[ OK ] НАВИГАЦИОННЫЙ ТЕРМИНАЛ</p>
-          <p class="intro-log">[ OK ] КАТАЛОГ ОБЪЕКТОВ</p>
-          <p class="intro-log">[ OK ] КАРТА МЛЕЧНОГО ПУТИ</p>
-          <p class="intro-log">[ OK ] ИССЛЕДОВАНИЕ ДОСТУПНО</p>
-        </div>
-      </div>
-      <div class="intro-bottom">
-        <p id="intro-status" role="status">Запуск системы навигации</p>
-        <div class="intro-track"><i id="intro-progress"></i></div>
-        <button id="intro-skip" autofocus>Пропустить / Enter</button>
-      </div>
+      <img src="./assets/favicon.svg" width="64" height="64" alt="" />
+      <h1 id="intro-title">Stellar Cartography</h1>
+      <div class="track"><i id="intro-progress"></i></div>
+      <p id="intro-status" role="status">Загрузка карты</p>
+      <button id="intro-skip" autofocus>Пропустить</button>
     </dialog>
-    <header class="header">
-      <a
-        class="brand"
-        href="#"
-        aria-label="Stellar Cartography, карта галактики"
-      >
-        <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
-          <path d="M20 3v34M3 20h34" />
-          <circle cx="20" cy="20" r="12" />
-          <path d="m9 9 22 22M9 31 31 9" />
-          <circle cx="20" cy="20" r="3" />
-        </svg>
-        <span>STELLAR<span class="brand-sub">CARTOGRAPHY</span></span>
-      </a>
-      <nav class="top-nav" aria-label="Главная навигация">
-        <button id="map-nav" class="nav-button active">
-          <span data-icon="galaxy"></span><span>Карта галактики</span>
+    <header class="metal">
+      <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
+        <img src="./assets/favicon.svg" alt="" />
+        <span>Stellar<small>Cartography</small></span>
+      </button>
+      <nav aria-label="Навигация">
+        <button id="map-nav"><span data-icon="galaxy"></span>Карта</button>
+        <button id="catalog-nav"><span data-icon="search"></span>Каталог</button>
+        <button id="route-nav">
+          <span data-icon="route"></span>Маршрут<b id="route-count" hidden></b>
         </button>
-        <button id="journal-nav" class="nav-button">
-          <span data-icon="journal"></span><span>Журнал</span
-          ><span id="journal-count" class="count">00</span>
+        <button id="journal-nav">
+          <span data-icon="journal"></span>Журнал<b id="journal-count"></b>
         </button>
       </nav>
-      <div class="header-actions">
-        <span class="online"><i></i> НАВИГАЦИЯ АКТИВНА</span>
+      <div class="utilities">
         <button
           id="sound"
-          class="icon-button"
+          data-icon="soundOff"
+          title="Звук"
           aria-label="Включить звук"
           aria-pressed="false"
-          title="Звук"
-        >
-          <span data-icon="soundOff"></span>
-        </button>
+        ></button>
+        <button
+          id="cinema"
+          data-icon="expand"
+          title="Скрыть интерфейс (H)"
+          aria-label="Скрыть интерфейс"
+        ></button>
         <button
           id="help-button"
-          class="icon-button"
-          aria-label="Управление"
-          title="Управление"
-        >
-          <span data-icon="help"></span>
-        </button>
+          data-icon="help"
+          title="Управление и графика"
+          aria-label="Управление и графика"
+        ></button>
       </div>
     </header>
-    <main class="workspace">
-      <aside class="catalog" aria-label="Каталог объектов">
-        <div class="catalog-heading">
-          <span class="eyebrow">НАВИГАЦИОННЫЙ АТЛАС</span
-          ><span class="edition">01 / MW</span>
-        </div>
-        <h1>За пределами<br />знакомого.</h1>
-        <p class="catalog-intro">
-          Восемь причин отправиться<br />в глубину нашей галактики.
-        </p>
-        <label class="search"
-          ><span data-icon="search"></span
-          ><input
-            id="search"
-            type="search"
-            placeholder="Найти объект"
-            autocomplete="off"
-            aria-label="Найти объект"
-          /><kbd>/</kbd></label
-        >
-        <div id="filters" class="filters" role="group" aria-label="Тип объекта">
-          <button class="active" data-filter="all" aria-pressed="true">
-            Все</button
-          ><button data-filter="star" aria-pressed="false">Звёзды</button
-          ><button data-filter="nebula" aria-pressed="false">Туманности</button>
-        </div>
-        <div class="list-heading">
-          <span>ОБЪЕКТЫ</span><span id="result-count">08</span>
-        </div>
-        <div id="object-list" class="object-list"></div>
-        <p id="empty-search" class="empty-search" hidden>
-          Ничего не найдено.<br />Попробуйте название или номер M42.
-        </p>
-        <button id="tour" class="tour-button">
-          <span data-icon="route"></span
-          ><span
-            ><strong>Маршрут открытия</strong
-            ><small>5 остановок от Солнца до центра</small></span
-          ><span data-icon="arrow"></span>
-        </button>
-        <div class="catalog-footer">
-          <span class="signal-bars"><i></i><i></i><i></i><i></i></span
-          ><span>МЛЕЧНЫЙ ПУТЬ / СЕКТОР 001</span>
-        </div>
-      </aside>
-      <section class="viewport" aria-label="Интерактивная космическая карта">
-        <div id="scene"></div>
-        <div class="vignette" aria-hidden="true"></div>
-        <div id="labels" class="map-labels"></div>
-        <div class="view-heading">
-          <span id="view-kicker" class="eyebrow">ДОМАШНЯЯ ГАЛАКТИКА</span>
-          <h2 id="view-title">Млечный Путь</h2>
-          <p id="view-subtitle">Наша маленькая часть бесконечности</p>
-        </div>
-        <div class="view-top-right">
-          <span class="view-tag" id="view-tag">ГАЛАКТИЧЕСКИЙ ОБЗОР</span
-          ><span class="crosshair" aria-hidden="true">+</span>
-        </div>
-        <button id="object-info" class="secondary-button">
-          Об объекте <span data-icon="help"></span>
-        </button>
-        <div class="axis-mark" aria-hidden="true">
-          <span>Z</span
-          ><svg viewBox="0 0 65 65">
-            <path d="M24 42V8m0 34 31 10M24 42 5 57" />
-            <circle cx="24" cy="42" r="3" /></svg
-          ><span>X</span>
-        </div>
-        <div class="view-tools" role="group" aria-label="Управление видом">
-          <button
-            id="zoom-in"
-            class="icon-button"
-            aria-label="Приблизить"
-            title="Приблизить"
-          >
-            <span data-icon="plus"></span>
-          </button>
-          <button
-            id="zoom-out"
-            class="icon-button"
-            aria-label="Отдалить"
-            title="Отдалить"
-          >
-            <span data-icon="minus"></span></button
-          ><span class="tool-divider"></span>
-          <button
-            id="reset-view"
-            class="icon-button"
-            aria-label="Исходный ракурс"
-            title="Исходный ракурс"
-          >
-            <span data-icon="target"></span>
-          </button>
-          <button
-            id="rotate"
-            class="icon-button"
-            aria-label="Автовращение"
-            aria-pressed="false"
-            title="Автовращение"
-          >
-            <span data-icon="rotate"></span>
-          </button>
-          <button
-            id="cinema"
-            class="icon-button"
-            aria-label="Скрыть интерфейс"
-            title="Скрыть интерфейс (H)"
-          >
-            <span data-icon="expand"></span>
-          </button>
-        </div>
-        <button id="exit-cinema" class="secondary-button" hidden>
-          Вернуть интерфейс <kbd>H</kbd>
-        </button>
-        <div class="map-legend">
-          <span><i class="legend-dot star"></i> Звезда</span
-          ><span><i class="legend-dot nebula"></i> Туманность</span
-          ><span><i class="legend-dot blackhole"></i> Чёрная дыра</span>
-        </div>
-        <div id="map-note" class="map-note">
-          Навигационная схема. Положения и масштабы условные.
-        </div>
-        <div id="orbit-note" class="orbit-note" hidden>
-          <span class="eyebrow">СВОБОДНЫЙ ОСМОТР</span
-          ><span>Вращайте модель мышью или пальцем</span>
-        </div>
-        <div id="flight" class="flight" hidden>
-          <span class="eyebrow">МЕЖЗВЁЗДНЫЙ ПЕРЕЛЁТ</span>
-          <h2 id="flight-name"></h2>
-          <div class="flight-progress"><span id="flight-progress"></span></div>
-          <div class="flight-meta">
-            <span id="flight-phase">Прокладываем курс</span
-            ><span id="flight-percent">0%</span>
+    <main>
+      <div id="scene"></div>
+      <div id="labels" aria-label="Объекты на карте"></div>
+      <div class="location hud">
+        <button id="return-map"><span data-icon="back"></span>К карте</button>
+        <h1 id="view-title">Млечный Путь</h1>
+        <p id="view-subtitle"></p>
+      </div>
+      <button class="hud" id="next" hidden>
+        <span data-icon="route"></span><span id="next-name"></span><span data-icon="jump"></span>
+      </button>
+      <div class="tools hud" aria-label="Камера">
+        <button
+          id="zoom-in"
+          data-icon="plus"
+          title="Приблизить (+)"
+          aria-label="Приблизить"
+        ></button>
+        <button id="zoom-out" data-icon="minus" title="Отдалить (-)" aria-label="Отдалить"></button>
+        <button
+          id="reset-view"
+          data-icon="target"
+          title="Исходный вид (0)"
+          aria-label="Исходный вид"
+        ></button>
+        <button
+          id="rotate"
+          data-icon="rotate"
+          title="Автовращение"
+          aria-label="Автовращение"
+          aria-pressed="false"
+        ></button>
+        <button
+          id="snapshot"
+          data-icon="camera"
+          title="Сохранить снимок (P)"
+          aria-label="Сохранить снимок"
+        ></button>
+      </div>
+      <div class="legend hud">
+        <span class="current"></span>Корабль<span class="target"></span>Цель
+      </div>
+      <div id="flight" hidden>
+        <div id="flight-phase"></div>
+        <strong id="flight-name"></strong>
+        <button id="skip-flight">Пропустить <span data-icon="jump"></span></button>
+      </div>
+      <button
+        id="exit-cinema"
+        hidden
+        title="Вернуть интерфейс (H)"
+        aria-label="Вернуть интерфейс"
+        data-icon="expand"
+      ></button>
+      <div id="toast" role="status"></div>
+    </main>
+    <footer class="metal">
+      <div class="rail" aria-hidden="true"><i></i><i></i></div>
+      <button id="hangar" title="Осмотреть корабль" aria-label="Осмотреть корабль Стриж">
+        <img src="./assets/strizh.png" alt="" />
+        <span><b>Стриж</b> SC-01</span>
+        <span data-icon="expand"></span>
+      </button>
+      <section class="readout">
+        <div class="portrait"><img id="portrait" alt="" /></div>
+        <div class="telemetry">
+          <div class="identity">
+            <h2 id="detail-name"></h2>
+            <span id="detail-type"></span>
           </div>
-          <button id="skip-flight" class="secondary-button">
-            Пропустить <kbd>Enter</kbd>
-          </button>
-        </div>
-        <div id="loading" class="loading">
-          <span class="loading-orbit"></span>
-          <p>Собираем звёздную карту</p>
-        </div>
-        <div id="render-error" class="render-error" role="alert" hidden>
-          <h2>3D недоступно</h2>
-          <p id="render-error-text">
-            Для карты нужен браузер с поддержкой WebGL 2.
-          </p>
-          <button class="primary-button" id="retry">Попробовать снова</button>
+          <p id="detail-description"></p>
+          <div class="distance">
+            <span data-icon="location"></span><b id="detail-distance"></b
+            ><span id="distance-label"></span>
+          </div>
         </div>
       </section>
-      <aside class="details" aria-label="Выбранный объект">
-        <div class="detail-top">
-          <span class="eyebrow">ЦЕЛЬ ИССЛЕДОВАНИЯ</span
-          ><span id="detail-number" class="edition">08</span>
-        </div>
-        <div id="detail-art" class="detail-art" aria-hidden="true">
-          <div class="art-body"></div>
-          <div class="art-ring"></div>
-          <div class="art-glow"></div>
-          <span class="art-corner">+</span
-          ><span class="art-code" id="art-code"></span>
-        </div>
-        <div class="detail-title">
-          <span id="detail-type" class="object-type"></span>
-          <h2 id="detail-name"></h2>
-          <p id="detail-alias"></p>
-        </div>
-        <p id="detail-description" class="description"></p>
-        <dl id="detail-facts" class="facts"></dl>
-        <div class="field-note">
-          <span class="eyebrow">СТОИТ УВИДЕТЬ</span>
-          <p id="detail-highlight"></p>
-        </div>
-        <a
-          id="source-link"
-          class="source-link"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Об объекте на NASA <span data-icon="external"></span
-        ></a>
-        <div class="detail-bottom">
-          <span id="visit-status"><i></i> Ожидает исследования</span
-          ><span>3D</span>
-        </div>
-      </aside>
-    </main>
-    <footer class="flight-deck">
-      <div class="position">
-        <span class="position-icon" data-icon="location"></span>
-        <div>
-          <span class="eyebrow" id="position-label">ТОЧКА ОТСЧЁТА</span
-          ><strong id="position-name">Солнечная система</strong>
-        </div>
-      </div>
-      <div class="course-line"><span></span><i></i><span></span></div>
-      <div class="destination">
-        <span class="eyebrow">ВЫБРАННЫЙ КУРС</span
-        ><strong id="destination-name"></strong
-        ><span id="destination-distance"></span>
-      </div>
-      <div class="deck-actions">
-        <button id="return-map" class="secondary-button" hidden>
-          <span data-icon="galaxy"></span> К карте</button
-        ><button id="launch" class="primary-button">
-          <span data-icon="launch"></span
-          ><span id="launch-label">Начать перелёт</span><kbd>Enter</kbd>
+      <div class="commands">
+        <button id="object-info"><span data-icon="info"></span>Данные</button>
+        <button id="queue">
+          <span data-icon="plus"></span><span id="queue-label">В маршрут</span>
+        </button>
+        <button id="launch">
+          <span data-icon="jump"></span><span id="launch-label">Перелёт</span><kbd>Enter</kbd>
         </button>
       </div>
     </footer>
-    <div class="status-bar">
-      <span>SC / EXPLORER 02</span
-      ><span id="controls-hint"
-        >ПЕРЕТАЩИТЬ - ВРАЩЕНИЕ <b>/</b> КОЛЕСО - МАСШТАБ</span
-      >
-      <div>
-        <span id="quality-label">AUTO</span
-        ><select id="quality" aria-label="Качество графики">
-          <option value="auto">Авто</option>
-          <option value="high">Высокое</option>
-          <option value="low">Экономное</option></select
-        ><span class="status-light"></span><span id="fps">-- FPS</span>
+
+    <dialog id="catalog" aria-labelledby="catalog-title">
+      <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
+      <h2 id="catalog-title">Каталог</h2>
+      <input
+        type="search"
+        id="search"
+        placeholder="Название или номер, например M42"
+        aria-label="Найти объект"
+        autofocus
+      />
+      <div id="filters">
+        <button data-filter="all" aria-pressed="true">Все</button>
+        <button data-filter="star" aria-pressed="false">Звёзды</button>
+        <button data-filter="planet" aria-pressed="false">Планеты</button>
+        <button data-filter="nebula" aria-pressed="false">Туманности</button>
+        <button data-filter="blackhole" aria-pressed="false">Чёрные дыры</button>
       </div>
-    </div>
-    <dialog id="help-dialog" aria-labelledby="help-title">
-      <div class="dialog-header">
-        <span class="eyebrow">БОРТОВАЯ СПРАВКА</span
-        ><button class="icon-button" data-close-dialog aria-label="Закрыть">
-          <span data-icon="close"></span>
-        </button>
+      <div id="object-list"></div>
+      <p id="empty-search" hidden>Совпадений нет. Проверьте название или выберите "Все"</p>
+    </dialog>
+    <dialog id="itinerary" aria-labelledby="route-title">
+      <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
+      <h2 id="route-title">Маршрут</h2>
+      <p id="route-summary"></p>
+      <div id="route-list"></div>
+      <div class="dialog-actions">
+        <button id="tour">Пять остановок до центра</button>
+        <button id="clear-route">Очистить</button>
+        <button class="primary" id="depart">В путь</button>
       </div>
-      <h2 id="help-title">Ваша галактика.<br />Ваш курс.</h2>
-      <p>
-        Выберите объект на карте или в каталоге. Начните перелёт, затем
-        рассмотрите его со всех сторон.
-      </p>
-      <dl class="help-keys">
-        <dt>Мышь / один палец</dt>
-        <dd>Вращение</dd>
-        <dt>Колесо / два пальца</dt>
-        <dd>Масштаб</dd>
-        <dt>Enter</dt>
-        <dd>Перелёт / пропустить</dd>
-        <dt>Esc</dt>
-        <dd>Вернуться к карте</dd>
-        <dt>H</dt>
-        <dd>Скрыть интерфейс</dd>
-        <dt>/</dt>
-        <dd>Поиск объектов</dd>
-      </dl>
-      <p class="science-note">
-        Это художественный атлас реальных объектов. Расстояния в карточках
-        ориентировочные, расположение на карте условное. 3D-модели передают
-        характер объектов и не являются точной реконструкцией. Перелёты и
-        движение ускорены.
-      </p>
-      <button class="primary-button" data-close-dialog>
-        Продолжить исследование
-      </button>
     </dialog>
     <dialog id="journal-dialog" aria-labelledby="journal-title">
-      <div class="dialog-header">
-        <span class="eyebrow">ЛИЧНЫЙ БОРТОВОЙ ЖУРНАЛ</span
-        ><button class="icon-button" data-close-dialog aria-label="Закрыть">
-          <span data-icon="close"></span>
-        </button>
-      </div>
-      <h2 id="journal-title">Там, где вы были.</h2>
+      <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
+      <h2 id="journal-title">Бортовой журнал</h2>
       <p id="journal-summary"></p>
       <div id="journal-list"></div>
-      <p class="science-note">История сохраняется в этом браузере.</p>
     </dialog>
     <dialog id="object-dialog" aria-labelledby="object-dialog-title">
-      <div class="dialog-header">
-        <span class="eyebrow">ЦЕЛЬ ИССЛЕДОВАНИЯ</span
-        ><button class="icon-button" data-close-dialog aria-label="Закрыть">
-          <span data-icon="close"></span>
-        </button>
-      </div>
+      <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
       <div id="object-dialog-content"></div>
     </dialog>
-    <div id="toast" role="status" aria-live="polite"></div>
-    <noscript
-      ><div class="noscript">
-        Для интерактивной карты включите JavaScript в браузере.
-      </div></noscript
-    >
+    <dialog id="ship-dialog" aria-labelledby="ship-title">
+      <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
+      <h2 id="ship-title">Стриж / SC-01</h2>
+      <div id="ship-view"></div>
+      <div id="angles" aria-label="Ракурсы корабля">
+        <button data-angle="full">Общий вид</button>
+        <button data-angle="bridge">Рубка</button>
+        <button data-angle="engines">Двигатели</button>
+        <button data-angle="sensors">Оптика</button>
+      </div>
+      <p id="ship-note">
+        Поверните корабль мышью или пальцем. Колесо и жест двумя пальцами меняют масштаб.
+      </p>
+    </dialog>
+    <dialog id="help-dialog" aria-labelledby="help-title">
+      <button data-close-dialog aria-label="Закрыть" data-icon="close"></button>
+      <h2 id="help-title">Управление</h2>
+      <p>
+        Выберите объект на карте. Двойной щелчок сразу отправит к нему корабль. На орбите потяните
+        за модель, чтобы её повернуть.
+      </p>
+      <dl>
+        <div>
+          <dt>Добавить или убрать остановку</dt>
+          <dd>Shift + клик</dd>
+        </div>
+        <div>
+          <dt>Открыть каталог</dt>
+          <dd>/</dd>
+        </div>
+        <div>
+          <dt>Вылет или пропуск полёта</dt>
+          <dd>Enter</dd>
+        </div>
+        <div>
+          <dt>Вернуться или отменить</dt>
+          <dd>Esc</dd>
+        </div>
+        <div>
+          <dt>Масштаб</dt>
+          <dd>+ / - / колесо</dd>
+        </div>
+        <div>
+          <dt>Вернуть камеру</dt>
+          <dd>0</dd>
+        </div>
+        <div>
+          <dt>Скрыть панели</dt>
+          <dd>H</dd>
+        </div>
+        <div>
+          <dt>Снимок на орбите</dt>
+          <dd>P</dd>
+        </div>
+      </dl>
+      <label
+        >Графика
+        <select id="quality">
+          <option value="auto">Авто</option>
+          <option value="high">Высокая</option>
+          <option value="low">Экономная</option>
+        </select>
+        <span id="fps"></span
+      ></label>
+      <p>
+        Масштаб, расположение объектов и время перелёта условные. Расстояния в каталоге указаны от
+        Земли или Солнца.
+      </p>
+    </dialog>
+    <dialog id="render-error" aria-labelledby="render-error-text">
+      <h2 id="render-error-text"></h2>
+      <button id="retry">Попробовать снова</button>
+    </dialog>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

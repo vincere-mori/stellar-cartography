@@ -13,10 +13,7 @@ export function randomGenerator(seed = 42) {
 
 export function particles(positions, colors, sizes, opacity = 1, soft = false) {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3),
-  );
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.setAttribute("size", new THREE.Float32BufferAttribute(sizes, 1));
   const material = new THREE.ShaderMaterial({
@@ -70,7 +67,26 @@ export function glow(color, size, opacity = 0.4) {
 }
 
 export function makeGalaxy() {
+  const texture = new THREE.TextureLoader().load(
+    new URL("../assets/milky-way.webp", import.meta.url).href,
+  );
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const disk = new THREE.Mesh(
+    new THREE.PlaneGeometry(96, 96),
+    new THREE.MeshBasicMaterial({
+      map: texture,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.9,
+    }),
+  );
+  disk.rotation.x = -Math.PI / 2;
+  disk.renderOrder = -1;
   const group = new THREE.Group();
+  group.add(disk);
   const random = randomGenerator(1851);
   const positions = [],
     colors = [],
@@ -79,13 +95,11 @@ export function makeGalaxy() {
     dustColors = [],
     dustSizes = [];
   const warm = new THREE.Color("#efd2a5"),
-    cold = new THREE.Color("#8394ad"),
+    cold = new THREE.Color("#5c96d9"),
     white = new THREE.Color("#ccd4df");
-  for (let i = 0; i < 67000; i++) {
-    const bulge = i < 11000;
-    const r = bulge
-      ? Math.pow(random(), 1.4) * 9
-      : 3 + Math.pow(random(), 0.75) * 30;
+  for (let i = 0; i < 39000; i++) {
+    const bulge = i < 5200;
+    const r = bulge ? Math.pow(random(), 1.4) * 9 : 3 + Math.pow(random(), 0.75) * 37;
     const arm = i % 4;
     const scatter = random() + random() + random() - 1.5;
     const diffuse = !bulge && random() < 0.28;
@@ -93,13 +107,12 @@ export function makeGalaxy() {
       bulge || diffuse
         ? random() * Math.PI * 2
         : (arm * Math.PI) / 2 +
-          r * 0.16 +
+          r * 0.1375 +
           scatter * (0.21 + 3 / r) +
           Math.sin(r * 0.75 + arm) * 0.045;
     const x = Math.cos(angle) * r,
       z = Math.sin(angle) * r;
-    const y =
-      (random() + random() - 1) * (bulge ? 0.25 + r * 0.24 : 0.45 + r * 0.013);
+    const y = (random() + random() - 1) * (bulge ? 0.25 + r * 0.24 : 0.45 + r * 0.013);
     positions.push(x, y, z);
     const color = bulge
       ? warm.clone().lerp(white, random() * 0.5)
@@ -107,11 +120,9 @@ export function makeGalaxy() {
           .clone()
           .lerp(white, random() * 0.75)
           .lerp(warm, Math.max(0, 1 - r / 18) * 0.4);
-    color.multiplyScalar(
-      bulge ? 0.42 + random() * 0.42 : 0.36 + random() * 0.7,
-    );
+    color.multiplyScalar(bulge ? 0.42 + random() * 0.42 : 0.36 + random() * 0.7);
     colors.push(color.r, color.g, color.b);
-    sizes.push((bulge ? 0.055 : 0.065) + Math.pow(random(), 6) * 0.24);
+    sizes.push((bulge ? 0.055 : 0.08) + Math.pow(random(), 7) * 0.22);
     if (!bulge && !diffuse && random() < 1 / 6) {
       dustPositions.push(x, y - 0.1, z);
       const c = new THREE.Color(i % 13 === 0 ? "#b2889e" : "#71859f");
@@ -128,7 +139,7 @@ export function makeGalaxy() {
   coreSmall.position.y = 0.6;
   group.add(coreSmall);
   const grid = new THREE.Group();
-  for (const radius of [12, 23, 35]) {
+  for (const radius of [15, 28, 40]) {
     const points = Array.from(
       { length: 193 },
       (_, i) =>
@@ -142,30 +153,25 @@ export function makeGalaxy() {
       new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(points),
         new THREE.LineBasicMaterial({
-          color: "#6486a4",
+          color: "#73cdf5",
           transparent: true,
-          opacity: 0.13,
+          opacity: 0.18,
         }),
       ),
     );
   }
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6;
-    const points = [
-      new THREE.Vector3(Math.cos(a) * 34, -1.5, Math.sin(a) * 34),
-      new THREE.Vector3(Math.cos(a) * 35.6, -1.5, Math.sin(a) * 35.6),
-    ];
-    grid.add(
-      new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(points),
-        new THREE.LineBasicMaterial({
-          color: "#6486a4",
-          transparent: true,
-          opacity: 0.3,
-        }),
-      ),
-    );
+  const ticks = [];
+  for (let i = 0; i < 120; i++) {
+    const a = (i * Math.PI) / 60;
+    for (const r of [40, i % 5 ? 40.48 : 41.3])
+      ticks.push(new THREE.Vector3(Math.cos(a) * r, -1.5, Math.sin(a) * r));
   }
+  grid.add(
+    new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(ticks),
+      new THREE.LineBasicMaterial({ color: "#73cdf5", transparent: true, opacity: 0.33 }),
+    ),
+  );
   group.add(grid);
   return group;
 }
@@ -175,23 +181,19 @@ export function makeBackground() {
   const positions = [],
     colors = [],
     sizes = [];
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 4800; i++) {
     const angle = random() * Math.PI * 2,
       y = random() * 2 - 1;
     const r = 180 + random() * 120,
       flat = Math.sqrt(1 - y * y);
-    positions.push(
-      Math.cos(angle) * flat * r,
-      y * r,
-      Math.sin(angle) * flat * r,
-    );
+    positions.push(Math.cos(angle) * flat * r, y * r, Math.sin(angle) * flat * r);
     const c = new THREE.Color().setHSL(
       0.56 + random() * 0.12,
       0.08 + random() * 0.25,
       0.4 + random() * 0.45,
     );
     colors.push(c.r, c.g, c.b);
-    sizes.push(0.13 + Math.pow(random(), 8) * 0.7);
+    sizes.push(0.34 + Math.pow(random(), 10) * 1.35);
   }
   return particles(positions, colors, sizes, 0.75);
 }
@@ -221,10 +223,7 @@ function makeStar(red = false) {
         vec3 col=mix(cool,hot,bright);float limb=pow(max(dot(normalize(vNormal),normalize(vView)),0.),.32);
         gl_FragColor=vec4(col*(.48+.6*limb),1.);}`,
   });
-  const sphere = new THREE.Mesh(
-    new THREE.SphereGeometry(2.45, 96, 64),
-    material,
-  );
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(2.45, 96, 64), material);
   sphere.userData.spin = 0.014;
   group.add(sphere);
   const corona = glow(red ? "#da5434" : "#efac52", 12, 0.65);
@@ -250,11 +249,7 @@ function makeStar(red = false) {
         const t = j / 32,
           angle = a + t * (0.16 + (i % 4) * 0.08);
         const r = 2.43 + Math.sin(t * Math.PI) * (0.2 + (i % 5) * 0.13);
-        return new THREE.Vector3(
-          Math.cos(angle) * r,
-          Math.sin(angle) * r,
-          -0.3 + t * 0.6,
-        );
+        return new THREE.Vector3(Math.cos(angle) * r, Math.sin(angle) * r, -0.3 + t * 0.6);
       }),
     );
     group.add(
@@ -354,8 +349,7 @@ function makeNebula(type) {
         const t = j / 80,
           a = a0 + t * spread,
           b = b0 + drift * t;
-        const radius =
-          4.2 + Math.sin(a * 13 + b * 7) * Math.cos(b * 18 + a * 4) * 0.7;
+        const radius = 4.2 + Math.sin(a * 13 + b * 7) * Math.cos(b * 18 + a * 4) * 0.7;
         threads.push(
           Math.cos(a) * Math.sin(b) * radius,
           Math.cos(b) * radius * 1.22,

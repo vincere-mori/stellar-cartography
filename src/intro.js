@@ -10,15 +10,10 @@ export function startIntro(count) {
   const started = performance.now();
   dialog.showModal();
   function finish(force = false) {
-    if (
-      finished ||
-      (!force && (!ready || (!skipped && performance.now() - started < 2600)))
-    )
-      return;
+    if (finished || (!force && (!ready || (!skipped && performance.now() - started < 650)))) return;
     finished = true;
     timers.forEach(clearTimeout);
     dialog.close();
-    document.body.classList.add("entered");
   }
   function skip() {
     skipped = true;
@@ -37,21 +32,17 @@ export function startIntro(count) {
     event.stopPropagation();
   });
   document.querySelector("#intro-skip").addEventListener("click", skip);
-  [
-    "Система навигации / запуск",
-    `Каталог / ${count} объектов Млечного Пути`,
-    "Звёздная карта / построение",
-    "Курс на исследование / готов",
-  ].forEach((line, i) => {
-    timers.push(
-      setTimeout(() => {
-        status.textContent = line;
-        progress.style.transform = `scaleX(${(i + 1) / 4})`;
-        document.querySelectorAll(".intro-log")[i].classList.add("visible");
-      }, i * 620),
-    );
-  });
-  timers.push(setTimeout(() => finish(), 2700));
+  ["Загрузка звёзд", "Рассчитываем курс", `В каталоге ${count} объектов`, "Карта готова"].forEach(
+    (line, i) => {
+      timers.push(
+        setTimeout(() => {
+          status.textContent = line;
+          progress.style.transform = `scaleX(${(i + 1) / 4})`;
+        }, i * 155),
+      );
+    },
+  );
+  timers.push(setTimeout(() => finish(), 680));
   return {
     ready() {
       ready = true;

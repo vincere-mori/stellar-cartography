@@ -1,18 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  objects,
-  filterObjects,
-  discoveryRoute,
-  getObject,
-} from "../src/catalog.js";
+import { objects, filterObjects, discoveryRoute, getObject } from "../src/catalog.js";
 import {
   createState,
   selectObject,
   startFlight,
   arrive,
   returnToMap,
-  nextTourStop,
+  editRoute,
   readVisits,
   saveVisits,
 } from "../src/state.js";
@@ -38,7 +33,7 @@ test("selection and repeated launch cannot change the destination mid-flight", (
   startFlight(state);
   assert.equal(selectObject(state, "sun"), false);
   assert.equal(startFlight(state), false);
-  assert.equal(nextTourStop(state), false);
+  assert.equal(editRoute(state, "orion", "toggle"), false);
   arrive(state);
   assert.equal(state.arrived, "saturn");
   assert.equal(state.flightTarget, null);
@@ -57,14 +52,16 @@ test("revisiting an object and repeated completion do not duplicate the journal"
 
 test("the complete discovery route reaches five distinct destinations and ends", () => {
   const state = createState();
-  while (nextTourStop(state)) {
+  state.route = [...discoveryRoute];
+  while (state.route.length) {
+    selectObject(state, state.route[0]);
     startFlight(state);
     arrive(state);
   }
   assert.deepEqual(state.visited, discoveryRoute);
   assert.equal(state.mode, "orbit");
   assert.equal(state.arrived, "sgr-a");
-  assert.equal(nextTourStop(state), false);
+  assert.equal(editRoute(state), false);
 });
 
 test("invalid URLs cannot select an unknown object", () => {
@@ -123,22 +120,40 @@ test("every destination has a unique identity, a local model and a primary sourc
   assert.equal(new Set(objects.map((x) => x.id)).size, objects.length);
   for (const object of objects) {
     assert.ok(
-      [
-        "sun",
-        "saturn",
-        "proxima",
-        "pleiades",
-        "orion",
-        "crab",
-        "eagle",
-        "blackhole",
-      ].includes(object.model),
+      ["sun", "saturn", "proxima", "pleiades", "orion", "crab", "eagle", "blackhole"].includes(
+        object.model,
+      ),
     );
     assert.ok(new URL(object.source).hostname.endsWith("nasa.gov"));
-    assert.ok(
-      object.position.length === 3 && object.position.every(Number.isFinite),
-    );
+    assert.ok(object.position.length === 3 && object.position.every(Number.isFinite));
     assert.ok(object.radius > 0);
   }
   for (const id of discoveryRoute) assert.ok(getObject(id));
+});
+
+test("stops can be reordered and skipped without losing the next destination", () => {
+  const state = createState();
+  for (const id of ["sun", "crab", "saturn", "sun"]) editRoute(state, id, "toggle");
+  assert.deepEqual(state.route, ["crab", "saturn"]);
+  assert.equal(editRoute(state, "saturn", "down"), false);
+  editRoute(state, "saturn", "up");
+  selectObject(state, "saturn");
+  startFlight(state);
+  returnToMap(state);
+  assert.deepEqual(state.route, ["saturn", "crab"]);
+  selectObject(state, "crab");
+  startFlight(state);
+  arrive(state);
+  assert.deepEqual(state.route, ["saturn", "crab"]);
+});
+
+test("the journal keeps the current ship location last after a return visit", () => {
+  const state = createState();
+  for (const id of ["sun", "saturn", "sun"]) {
+    selectObject(state, id);
+    startFlight(state);
+    arrive(state);
+  }
+  assert.deepEqual(state.visited, ["saturn", "sun"]);
+  assert.equal(state.visited.at(-1), state.arrived);
 });

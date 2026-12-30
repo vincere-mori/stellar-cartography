@@ -1,40 +1,54 @@
-# Stellar Cartography
+<h1 align="center">Stellar Cartography</h1>
+<p align="center">A 3D atlas of the Milky Way. Plot a course for the survey ship Strizh and take the camera into orbit.</p>
 
-The project code is licensed under [GPL-3.0-only](LICENSE). Three.js and font licenses are in `vendor/` and `assets/fonts/`.
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/"><strong>Open the atlas</strong></a>
+  &nbsp; / &nbsp;
+  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh">Inspect the ship</a>
+  &nbsp; / &nbsp;
+  <a href="README.md">Русский</a>
+</p>
 
-[Explore the galaxy](https://vincere-mori.github.io/stellar-cartography/) | [Русский](README.md)
+[![Milky Way navigation deck](docs/atlas.jpg)](https://vincere-mori.github.io/stellar-cartography/)
 
-A browser-based space atlas with a navigation-console feel. Pick a destination on the Milky Way map, travel to it, then explore its 3D model.
+## First flight
 
-Eight destinations: the Sun, Saturn, Proxima Centauri, the Pleiades, the Orion, Eagle and Crab nebulae, and Sagittarius A\*. Stars have granular surfaces, spots, coronas and animated plasma loops. Saturn has rings, a Cassini Division and ring shadows. Nebulae use ray-marched gas volumes with dust absorption. The black hole shader approximates light bending around an accretion disk.
+Select [Saturn](https://vincere-mori.github.io/stellar-cartography/#saturn) and press **Enter**. Drag until you see the rings edge-on. Then fly to [Sagittarius A*](https://vincere-mori.github.io/stellar-cartography/#sgr-a) and look above the shadow. The bright arc is light from the far side of the disk.
 
-A short terminal intro with a radar opens the atlas after about three seconds, once the map is ready. Enter, Escape or the skip button removes the delay. Reduced motion skips the sequence automatically.
+The interface is in Russian. Use **Каталог** to search by name or Messier number. Choose **Данные** for measurements, an observation tip and a NASA reference.
 
-A five-stop discovery route introduces the atlas. Search by Russian name, English alias or Messier number, orbit and zoom, hide the interface, and revisit discoveries through the local journal. Sound is optional and off by default. The interface is in Russian.
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#saturn"><img src="docs/saturn.jpg" alt="Saturn and the Cassini Division" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#sgr-a"><img src="docs/centre.jpg" alt="Sagittarius A*" width="49%"></a>
+</p>
 
-## Scientific scope
+## A course of your own
 
-This is an artistic visualization of real objects. Map positions, model scales, colors, motion and travel times are illustrative. The models are not observational reconstructions or precision physics simulations.
+**Shift + click** adds a stop. On a phone, select a marker and tap **В маршрут**. Open **Маршрут** to reorder the stops and choose **В путь** to depart. An empty route also offers a five-stop trip from the Sun to the galactic centre.
 
-Each object links to a NASA source. Distances are approximate, with the reference point stated explicitly. Saturn uses its average distance from the Sun; deep-sky objects use distance from Earth. These figures are not travel distances between destinations. The linked NASA catalog gives 1,500 light-years for Orion and 445 for the Pleiades.
+After arrival, **Enter** takes you to the next stop. Cancelling a flight keeps the stop in the queue. The browser remembers the route, current location and journal.
 
-## Controls
+## SC-01 / Strizh
 
-| Action                 | Input                               |
-| ---------------------- | ----------------------------------- |
-| Select destination     | Map marker or catalog row           |
-| Orbit                  | Drag with a mouse or one finger     |
-| Zoom                   | Scroll, pinch or + / - buttons      |
-| Travel / skip          | Button or Enter outside text inputs |
-| Return / cancel flight | Esc or map button                   |
-| Hide interface         | H or the viewport button            |
-| Search                 | /                                   |
+Click the ship in the lower left to open the [hangar](https://vincere-mori.github.io/stellar-cartography/#strizh). The same model flies during the jump. In the hangar you can orbit it, inspect the bridge and optics, and look inside the engine bells.
 
-Small screens use a bottom catalog and a separate object information dialog. Reduced-motion preferences skip the flight animation and stop ambient movement. Automatic camera rotation is opt-in. Rendering pauses in hidden tabs.
+<p align="center">
+  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh"><img src="docs/hangar.jpg" alt="Strizh in the hangar" width="49%"></a>
+  <a href="https://vincere-mori.github.io/stellar-cartography/#strizh"><img src="docs/flight.jpg" alt="Rear view during a jump" width="49%"></a>
+</p>
+
+| Input | Action |
+| --- | --- |
+| Double-click a marker | Fly directly to it |
+| Drag, wheel or pinch | Orbit and zoom |
+| Enter / Esc | Fly or skip / cancel or return |
+| / | Search the catalog |
+| 0 / H | Reset camera / hide controls |
+| P | Save a PNG from orbit |
+
+Distances are approximate and measured from Earth, except for Saturn's mean distance from the Sun. Positions on the chart, proportions, colours and travel times are illustrative.
 
 ## Run locally
-
-Use a modern WebGL 2 browser and an HTTP server:
 
 ```bash
 git clone https://github.com/vincere-mori/stellar-cartography.git
@@ -42,13 +56,22 @@ cd stellar-cartography
 python -m http.server 7821 --bind 127.0.0.1
 ```
 
-Open [localhost:7821](http://localhost:7821). Opening through `file://` will not load ES modules.
+Open [localhost:7821](http://localhost:7821) in a WebGL 2 browser. Three.js, fonts and models are bundled. GitHub Pages serves the project directly from `main`.
 
-Three.js and fonts are bundled locally. Viewing needs no npm installation, CDN access or build step. GitHub Pages serves the root of `main`.
+<details>
+<summary>Source, asset generation and tests</summary>
 
-## Development
+[SpaceScene](src/scene.js) handles the camera and travel. [Models](src/models.js) and [nebulae](src/nebula.js) contain the shaders. The [catalog](src/catalog.js) holds the object data and references.
 
-Node.js 22 or newer is used for tests and refreshing vendored assets:
+The [ship](assets/strizh.glb) has 33,340 triangles and nine materials. Rebuild it using Python with NumPy and Pillow, then Blender 4.5. The editable scene is written to `artifacts/Strizh.blend`. The last command regenerates the chart textures separately.
+
+```bash
+python scripts/hull.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/strizh.py
+python scripts/sky.py
+```
+
+Tests use Node.js 22 or newer.
 
 ```bash
 npm ci
@@ -57,15 +80,8 @@ npm run check
 npm run vendor
 ```
 
-Commit `package-lock.json`, `vendor/` and `assets/fonts/` together when changing dependencies. CI checks navigation tests, JavaScript syntax and vendored asset consistency.
+The [desktop prototype](main.py) is still available via `pip install -r requirements.txt` and `python main.py`.
 
-- `app.js`: interface, keyboard controls, journal and sound
-- `src/catalog.js`: destination data and sources
-- `src/state.js`: navigation and travel state
-- `src/scene.js`: cameras, rendering and transitions
-- `src/models.js`: geometry, particles and shaders
-- `test/`: navigation, search, persistence and asset checks
+</details>
 
-The earlier Python desktop prototype remains available through `pip install -r requirements.txt` and `python main.py`. It uses the original `shaders/` and does not implement the new web interface.
-
-Third-party licenses are included in `vendor/` and `assets/fonts/`.
+[GPL-3.0-only](LICENSE) / [Three.js](vendor/THREE-LICENSE) / [Golos Text](assets/fonts/GOLOS-LICENSE) / [Oswald](assets/fonts/OSWALD-LICENSE)

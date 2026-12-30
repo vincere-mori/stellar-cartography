@@ -9,6 +9,14 @@ await copyFile(
   "node_modules/three/examples/jsm/controls/OrbitControls.js",
   "vendor/OrbitControls.js",
 );
+for (const file of [
+  "loaders/GLTFLoader.js",
+  "utils/BufferGeometryUtils.js",
+  "utils/SkeletonUtils.js",
+]) {
+  await mkdir("vendor/" + file.split("/")[0], { recursive: true });
+  await copyFile("node_modules/three/examples/jsm/" + file, "vendor/" + file);
+}
 await copyFile("node_modules/three/LICENSE", "vendor/THREE-LICENSE");
 for (const subset of ["latin", "cyrillic"]) {
   await copyFile(
@@ -24,8 +32,5 @@ await copyFile(
   "node_modules/@fontsource-variable/golos-text/LICENSE",
   "assets/fonts/GOLOS-LICENSE",
 );
-await copyFile(
-  "node_modules/@fontsource-variable/oswald/LICENSE",
-  "assets/fonts/OSWALD-LICENSE",
-);
+await copyFile("node_modules/@fontsource-variable/oswald/LICENSE", "assets/fonts/OSWALD-LICENSE");
 console.log("Local Three.js and fonts are ready.");
