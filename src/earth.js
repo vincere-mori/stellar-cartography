@@ -150,13 +150,14 @@ export function makeEarth() {
   shell(2.45, ground);
   shell(2.463, clouds, { transparent: true, depthWrite: false });
   shell(2.54, air, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  group.userData.ready = Promise.all(
-    ["earth-map", "earth-lights", "earth-clouds"].map((name) => surfaceMap(name)),
-  ).then(([day, lights, weather]) => {
-    uniforms.dayMap.value = day;
-    uniforms.lights.value = lights;
-    uniforms.weather.value = weather;
-  });
+  group.userData.loadMaps = (spare) =>
+    Promise.all(
+      ["earth-map", "earth-lights", "earth-clouds"].map((name) => surfaceMap(name, "", spare)),
+    ).then(([day, lights, weather]) => {
+      uniforms.dayMap.value = day;
+      uniforms.lights.value = lights;
+      uniforms.weather.value = weather;
+    });
   group.userData.spinRate = 0.026;
   return group;
 }

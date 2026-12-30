@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { placeMoon, planeFor } from "../src/moons.js";
+import { MoonSystem, placeMoon, planeFor } from "../src/moons.js";
 import { hitBody, wheelDelta, WheelZoom } from "../src/wheel.js";
 import { flybyRoute } from "../src/transit.js";
 import { orbits, Flyby } from "../src/orrery.js";
@@ -65,7 +65,8 @@ test("one scroll crosses both scales, waits for a model and returns to the galax
   scene.scroll(2, "neptune");
   run();
   assert.equal(scene.flight.object.id, "neptune");
-  assert.ok(scene.wheel.value > 1 && scene.wheel.value < 1.5);
+  assert.ok(scene.wheel.value > 1.7 && scene.wheel.value < 1.8);
+  assert.equal(scene.wheel.target, 2);
   scene.flight.entry.ready = true;
   run();
   scene.scroll(-2);
@@ -250,4 +251,55 @@ test("wheel zoom tracks each moving moon, can reverse halfway and restores the p
     assert.ok(scene.controls.target.length() < 1e-6, moon.id);
     assert.ok(scene.camera.position.distanceTo(start) < 1e-6, moon.id);
   }
+});
+
+test("the next wheel target can be picked before the current zoom ends", () => {
+  const scene = Object.create(SpaceScene.prototype);
+  const camera = new THREE.PerspectiveCamera(44, 2, 0.1, 900);
+  camera.position.z = 12;
+  camera.updateMatrixWorld();
+  scene.width = 1200;
+  scene.height = 600;
+  scene.mode = "flight";
+  scene.wheel = new WheelZoom(0.83, "system");
+  scene.wheel.target = scene.wheel.request = 1;
+  scene.flight = { galactic: true, wide: camera };
+  scene.orrery = {
+    bodies: new Map([
+      [
+        "jupiter",
+        { id: "jupiter", globe: new THREE.Group(), projected: new THREE.Vector3(), size: 2.24 },
+      ],
+    ]),
+  };
+  const id = hitBody(scene.nearbyBodies(), 600, 300);
+  assert.equal(id, "jupiter");
+  scene.scroll(1, id);
+  scene.scroll(0.1, "saturn");
+  assert.equal(scene.wheel.id, "jupiter");
+
+  scene.flight = { zoom: {} };
+  scene.camera = camera;
+  scene.activeObject = objects.find((o) => o.id === id);
+  scene.wheel.value = 1.81;
+  scene.wheel.request = scene.wheel.target = 2;
+  const moon = satellites.find((m) => m.id === "europa");
+  const body = new THREE.Object3D();
+  body.position.x = 4;
+  let loaded;
+  scene.system = Object.assign(Object.create(MoonSystem.prototype), {
+    show: true,
+    bodies: [{ moon, body }],
+    load(item) {
+      loaded = item.moon.id;
+    },
+  });
+  const x = (1 + body.position.clone().project(camera).x) * 600;
+  const target = hitBody(scene.nearbyMoons(), x, 300);
+  scene.scroll(1, undefined, target);
+  assert.equal(scene.wheel.moon, "europa");
+  assert.equal(loaded, "europa");
+  assert.equal(scene.wheel.target, 3);
+  body.position.set(0, 0, -4);
+  assert.equal(hitBody(scene.nearbyMoons(), 600, 300), null);
 });

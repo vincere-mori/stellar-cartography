@@ -184,3 +184,16 @@ test("cancelling a load prevents a late GPU upload", async (t) => {
   assert.equal(uploads, 0);
   assert.ok(disposed);
 });
+
+test("the orbit globe stays visible until the detailed planet takes over", (t) => {
+  const system = makeOrrery(t);
+  const jupiter = system.bodies.get("jupiter").globe;
+  system.fade("jupiter", 0.68, 1, 0);
+  assert.equal(jupiter.visible, true);
+  assert.equal(jupiter.material.uniforms.opacity.value, 1);
+  assert.equal(system.bodies.get("saturn").rings.visible, false);
+  system.fade("jupiter", 0.71, 1, 0.5);
+  near(jupiter.material.uniforms.opacity.value, 0.5);
+  system.fade("jupiter", 0.74, 1, 1);
+  assert.equal(jupiter.visible, false);
+});

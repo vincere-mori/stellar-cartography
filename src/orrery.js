@@ -298,14 +298,14 @@ export class Orrery {
     this.beacon.material.opacity = glow;
   }
 
-  fade(target, t, overall = 1) {
+  fade(target, t, overall = 1, blend = 1) {
     this.beacon.visible = false;
     const rest = overall * (1 - smoothstep(t, 0.21, 0.65));
     this.dust.visible = this.paths.visible = rest > 0;
     this.paths.material.uniforms.opacity.value = this.dust.material.opacity = 0.44 * rest;
     for (const { id, globe, rings } of this.bodies.values()) {
       const selected = id === target || (id === "moon" && target === "earth");
-      const alpha = selected ? 1 - smoothstep(t, 0.07, 0.22) : rest;
+      const alpha = selected ? 1 - blend * smoothstep(t, 0.07, 0.22) : rest;
       globe.visible = alpha > 0;
       globe.material.uniforms.opacity.value = alpha;
       if (rings) rings.visible = globe.visible;

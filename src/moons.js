@@ -152,7 +152,7 @@ function ejecta(io, clock) {
   return spray;
 }
 
-function moonBody(moon) {
+export function moonBody(moon) {
   const geometry =
     moon.parent === "mars" ? new THREE.SphereGeometry(1, 128, 80) : sphere(1, 128, 80);
   if (moon.parent === "mars") {
@@ -254,7 +254,8 @@ export function placeMoon(moon, body, plane, time) {
 const orbitOpacity = 0.115;
 
 export class MoonSystem {
-  constructor(parent, container, select, shadows, renderer) {
+  constructor(parent, container, select, shadows, renderer, spare) {
+    this.spare = spare;
     this.renderer = renderer;
     this.plane = planeFor(parent);
     this.axis = yAxis.clone().applyQuaternion(this.plane);
@@ -284,7 +285,7 @@ export class MoonSystem {
   load(entry, resolution) {
     const hi = resolution === "map";
     if (hi && entry.hd) return entry.hd;
-    const task = surfaceMap(entry.moon.id + "-" + resolution, "passage1")
+    const task = surfaceMap(entry.moon.id + "-" + resolution, "passage1", this.spare)
       .then(async (texture) => {
         if (hi && !this.disposed) await uploadSurface(this.renderer, texture, () => this.disposed);
         const u = entry.body.material.uniforms;
@@ -331,7 +332,7 @@ export class MoonSystem {
       const opacity = this.focus || !this.show ? 0 : this.wide ? 0.31 : orbitOpacity;
       line.material.opacity = THREE.MathUtils.lerp(line.material.opacity, opacity, blend);
       line.visible = line.material.opacity > 0.003;
-      if (this.focus || !this.show) button.hidden = true;
+      if ((this.focus || !this.show) && !button.hidden) button.hidden = true;
     }
   }
 
@@ -343,8 +344,8 @@ export class MoonSystem {
     if (this.shadows) this.shadows[0].w = moon.size * factor;
   }
 
-  project(camera, width, height, planetRadius) {
-    if (!this.show || this.focus) return;
+  project(camera, width, height, planetRadius, labels = true) {
+    if (!this.show || this.focus) return [];
     const visible = [];
     this.projected = [];
     const ray = new THREE.Vector3();
@@ -368,6 +369,7 @@ export class MoonSystem {
         r: size,
         visible: !blocked && projected.z >= -1 && projected.z <= 1,
       });
+      if (!labels) continue;
       const hide =
         blocked ||
         projected.z > 1 ||
@@ -376,11 +378,12 @@ export class MoonSystem {
         x > width - 10 ||
         y < 60 ||
         y > height - 55;
-      button.hidden = hide;
+      if (button.hidden !== hide) button.hidden = hide;
       if (hide) continue;
       visible.push({ x, y, size, button });
     }
 
+    if (!labels) return this.projected;
     // сначала ставим подписи у нижних спутников, оставляя место соседям
     visible.sort((a, b) => b.y - a.y);
     const occupied = [];
@@ -408,7 +411,7 @@ export class MoonSystem {
               Math.abs(m.y - v) < 12 + m.size,
           ),
       );
-      label.hidden = !spot;
+      if (label.hidden === Boolean(spot)) label.hidden = !spot;
       if (spot) {
         occupied.push(spot);
         label.style.left = (22 + spot[0] - x).toFixed(1) + "px";

@@ -200,6 +200,24 @@ for (const group of [$("#orbit-labels"), dial]) {
   group.addEventListener("focusin", anticipatePlanet);
 }
 
+function anticipateMoon(event) {
+  const button = event.target.closest(".moon-label, #system-nav [data-target]");
+  if (!button || !scene?.system || scene.flight || navigator.connection?.saveData) return;
+  const id = button.dataset.moon || button.dataset.target;
+  const system = scene.system;
+  const item = system.bodies.find((entry) => entry.moon.id === id);
+  if (!item || item.hd) return;
+  clearTimeout(scene.warmTimer);
+  scene.warmTimer = setTimeout(() => {
+    if (scene.system === system && !scene.flight && button.matches(":hover,:focus-visible"))
+      system.load(item, "map");
+  }, 150);
+}
+for (const group of [$("#scene"), $("#system-nav")]) {
+  group.addEventListener("pointerover", anticipateMoon);
+  group.addEventListener("focusin", anticipateMoon);
+}
+
 let projectedBodies = [];
 const labelPositions = [
   [0, 1],
@@ -975,6 +993,8 @@ document.addEventListener(
         const points = state.mode === "system" ? projectedBodies : scene.nearbyBodies();
         const world = event.target.closest("[data-world]")?.dataset.world;
         id = event.target.closest("#orbit-labels span") ? world : hitBody(points, x, y) || world;
+      } else if (scene.flight?.zoom) {
+        moon = hitBody(scene.nearbyMoons(), x, y);
       } else if (state.mode === "orbit" && scene.system && !activeMoon()) {
         const target = event.target.closest("[data-moon],[data-target]")?.dataset;
         const candidate =

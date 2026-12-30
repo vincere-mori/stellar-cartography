@@ -417,8 +417,7 @@ function makeNebula(type) {
   return group;
 }
 
-export function makeObject(object) {
-  if (object.id === "earth") return makeEarth();
+export function makeObject(object, deferMaps = false) {
   if (object.model === "sun" || object.model === "proxima")
     return makeStar(
       object.model === "proxima",
@@ -426,12 +425,16 @@ export function makeObject(object) {
       glow,
     );
   if (object.model === "saturn") return makeSaturn(randomGenerator(603), noiseGLSL);
-  if (object.category === "planet" || object.category === "moon") return makeWorld(object.model);
+  if (object.category === "planet" || object.category === "moon") {
+    const model = object.id === "earth" ? makeEarth() : makeWorld(object.model);
+    if (!deferMaps) model.userData.ready = model.userData.loadMaps();
+    return model;
+  }
   if (object.model === "blackhole") return new THREE.Group();
   return makeNebula(object.model);
 }
 
-export function disposeGroup(group) {
+export function disposeGroup(group, spare) {
   const geometries = new Set(),
     materials = new Set(),
     textures = new Set();
@@ -447,7 +450,14 @@ export function disposeGroup(group) {
   });
   for (const geometry of geometries) geometry.dispose();
   for (const material of materials) material.dispose();
-  for (const texture of textures) if (!texture.userData.shared) texture.dispose();
+  for (const texture of textures) {
+    if (texture.userData.shared) continue;
+    if (spare && texture.userData.reserved) {
+      texture.image.data = null;
+      texture.source.dataReady = false;
+      spare.push(texture);
+    } else texture.dispose();
+  }
 }
 
 export const blackHoleFragment = `

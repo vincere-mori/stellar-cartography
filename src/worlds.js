@@ -161,7 +161,7 @@ const fragmentShader = `
   }`;
 
 // карты загружаются только при выборе объекта
-async function loadTexture(url) {
+async function loadTexture(url, spare = []) {
   if (
     typeof Worker === "function" &&
     typeof OffscreenCanvas === "function" &&
@@ -181,6 +181,14 @@ async function loadTexture(url) {
       worker.postMessage(url.href);
     }).catch(() => null);
     if (result) {
+      const index = spare.findIndex(
+        ({ image }) => image.width === result.width && image.height === result.height,
+      );
+      if (index !== -1) {
+        const [prepared] = spare.splice(index, 1);
+        prepared.image.data = new Uint8Array(result.pixels);
+        return prepared;
+      }
       const map = new THREE.DataTexture(new Uint8Array(result.pixels), result.width, result.height);
       map.generateMipmaps = true;
       map.magFilter = THREE.LinearFilter;
@@ -190,6 +198,50 @@ async function loadTexture(url) {
     }
   }
   return new THREE.TextureLoader().loadAsync(url.href);
+}
+
+// первая частичная запись в текстуру нового размера может задержать кадр
+export function primeSurfaces(renderer) {
+  const spare = [];
+  if (
+    typeof Worker !== "function" ||
+    typeof OffscreenCanvas !== "function" ||
+    navigator.deviceMemory <= 2 ||
+    navigator.connection?.saveData
+  )
+    return spare;
+  const sizes = [4096, 3072, 2048];
+  // дневная и ночная стороны Земли и Луна используют три отдельные карты
+  if (navigator.deviceMemory >= 8 && matchMedia("(pointer: fine)").matches) sizes.push(4096, 4096);
+  const pixel = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  for (const width of sizes) {
+    if (width > renderer.capabilities.maxTextureSize) continue;
+    const texture = new THREE.DataTexture(null, width, width / 2);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.needsUpdate = true;
+    allocate(renderer, texture);
+    renderer.copyTextureToTexture(pixel, texture);
+    texture.userData.reserved = true;
+    spare.push(texture);
+  }
+  pixel.dispose();
+  return spare;
+}
+
+function allocate(renderer, texture) {
+  const { width, height } = texture.image;
+  texture.source.dataReady = false;
+  // резервируем уровни сразу, иначе драйвер построит их для пустого изображения
+  const levels = 1 + Math.floor(Math.log2(Math.max(width, height)));
+  texture.mipmaps = Array.from({ length: levels }, (_, i) => ({
+    width: Math.max(1, width >> i),
+    height: Math.max(1, height >> i),
+  }));
+  texture.generateMipmaps = false;
+  renderer.initTexture(texture);
 }
 
 export async function uploadSurface(renderer, texture, cancelled) {
@@ -202,10 +254,8 @@ export async function uploadSurface(renderer, texture, cancelled) {
   const rows = Math.max(1, Math.floor(bytesPerFrame / (width * 4)));
   const strip = new THREE.DataTexture(null, width, rows);
   const offset = new THREE.Vector2();
-  // сначала выделяем память, затем копируем строки без промежуточной генерации mip-уровней
-  texture.source.dataReady = false;
   try {
-    renderer.initTexture(texture);
+    if (texture.source.dataReady) allocate(renderer, texture);
     for (let y = 0; y < height; y += rows) {
       await new Promise(requestAnimationFrame);
       if (cancelled()) return;
@@ -217,15 +267,16 @@ export async function uploadSurface(renderer, texture, cancelled) {
     }
   } finally {
     texture.generateMipmaps = true;
+    texture.mipmaps = [];
     texture.source.dataReady = true;
     strip.dispose();
   }
 }
 
-export async function surfaceMap(name, version = "") {
+export async function surfaceMap(name, version = "", spare) {
   const url = new URL("../assets/" + name + ".webp", import.meta.url);
   if (version) url.searchParams.set("v", version);
-  const map = await loadTexture(url);
+  const map = await loadTexture(url, spare);
   map.wrapS = THREE.RepeatWrapping;
   map.anisotropy = 4;
   return map;
@@ -282,16 +333,17 @@ export function makeWorld(name) {
     group.rotation.set(0.07, 0.37, 1.706);
     uranianRings(group, uniforms);
   }
-  group.userData.ready = Promise.all([
-    surfaceMap(name + "-map"),
-    name === "moon" ? surfaceMap("moon-normal") : null,
-    name === "venus" ? surfaceMap("venus-radar") : null,
-  ]).then(([color, slope, radar]) => {
-    if (radar) uniforms.radar.value = radar;
-    uniforms.albedo.value = color;
-    uniforms.slope.value = slope;
-    uniforms.loaded.value = true;
-  });
+  group.userData.loadMaps = (spare) =>
+    Promise.all([
+      surfaceMap(name + "-map", "", spare),
+      name === "moon" ? surfaceMap("moon-normal", "", spare) : null,
+      name === "venus" ? surfaceMap("venus-radar", "", spare) : null,
+    ]).then(([color, slope, radar]) => {
+      if (radar) uniforms.radar.value = radar;
+      uniforms.albedo.value = color;
+      uniforms.slope.value = slope;
+      uniforms.loaded.value = true;
+    });
   return group;
 }
 

@@ -19,9 +19,9 @@ export class WheelZoom {
       stop <= (this.moon ? 3 : 2) && Math.abs(this.request - stop) < 0.105 ? stop : this.request;
   }
 
-  step(dt, low, high, reduced = false) {
+  step(dt, low, high, reduced = false, waiting = false) {
     const end = Math.max(low, Math.min(high, this.target));
-    const gap = this.target - this.value;
+    const gap = (waiting ? end : this.target) - this.value;
     const elapsed = Math.min(dt, 1);
     const move = Math.min(1.12 * elapsed, Math.abs(gap) * (1 - Math.exp(-10 * elapsed)));
     this.value =

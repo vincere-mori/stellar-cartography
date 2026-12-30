@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { sphere, setDetail } from "../src/spheres.js";
 import { uploadSurface } from "../src/worlds.js";
+import { getObject } from "../src/catalog.js";
+import { makeObject, disposeGroup } from "../src/models.js";
 import { SpaceScene } from "../src/scene.js";
 
 test("distant bodies share coarse grids and regain full detail on approach", () => {
@@ -94,28 +96,59 @@ test("only sustained slow frames in auto mode reduce detail in flight", () => {
   }
 });
 
-test("galactic zoom uses each refresh and keeps the selected resolution", () => {
-  const scene = Object.create(SpaceScene.prototype);
-  let frames = 0;
-  Object.assign(scene, {
-    mode: "flight",
-    quality: "auto",
-    flight: { galactic: true },
-    lastFrame: 0,
-    nextIdleFrame: 0,
-    fpsStart: 0,
-    frames: 0,
-    time: 0,
-    travel() {
-      frames++;
-    },
-    applyQuality() {
-      assert.fail("unexpected resolution change");
-    },
+for (const stage of ["galactic", "zoom", "lunar"])
+  test(stage + " flight keeps the refresh rate and resolution", () => {
+    const scene = Object.create(SpaceScene.prototype);
+    let frames = 0;
+    Object.assign(scene, {
+      mode: "flight",
+      quality: "auto",
+      flight: { [stage]: true },
+      lastFrame: 0,
+      nextIdleFrame: 0,
+      fpsStart: 0,
+      frames: 0,
+      time: 0,
+      travel() {
+        frames++;
+      },
+      applyQuality() {
+        assert.fail("unexpected resolution change");
+      },
+    });
+    for (let n = 1; n <= 36; n++) scene.frame((n * 1000) / 144);
+    assert.equal(frames, 36);
+    for (let n = 1; n <= 15; n++) scene.frame(250 + n * 40);
+    assert.equal(frames, 51);
+    assert.ok(!scene.flight.light);
   });
-  for (let n = 1; n <= 36; n++) scene.frame((n * 1000) / 144);
-  assert.equal(frames, 36);
-  for (let n = 1; n <= 15; n++) scene.frame(250 + n * 40);
-  assert.equal(frames, 51);
-  assert.ok(!scene.flight.light);
+
+test("the opening prepares planet geometry without requesting surface maps", async (t) => {
+  const loads = [];
+  t.mock.method(THREE.TextureLoader.prototype, "loadAsync", async (url) => {
+    loads.push(url.split("/").pop());
+    return new THREE.Texture();
+  });
+  const jupiter = makeObject(getObject("jupiter"), true);
+  const earth = makeObject(getObject("earth"), true);
+  assert.deepEqual(loads, []);
+  await jupiter.userData.loadMaps();
+  assert.deepEqual(loads, ["jupiter-map.webp"]);
+  await earth.userData.loadMaps();
+  assert.equal(loads.length, 4);
+});
+
+test("moon disposal returns the reserved texture once and releases its CPU copy", () => {
+  const map = new THREE.DataTexture(new Uint8Array(32), 4, 2);
+  map.userData.reserved = true;
+  const group = new THREE.Group();
+  const uniforms = { albedo: { value: map } };
+  group.add(new THREE.Mesh(undefined, new THREE.ShaderMaterial({ uniforms })));
+  group.add(new THREE.Mesh(undefined, new THREE.ShaderMaterial({ uniforms })));
+  const spare = [];
+  disposeGroup(group, spare);
+  assert.equal(spare.length, 1);
+  assert.equal(spare[0], map);
+  assert.equal(map.image.data, null);
+  assert.equal(map.source.dataReady, false);
 });

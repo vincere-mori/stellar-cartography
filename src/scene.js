@@ -1,4 +1,4 @@
-import { uploadSurface } from "./worlds.js";
+import { primeSurfaces, uploadSurface } from "./worlds.js";
 import { setDetail } from "./spheres.js";
 import {
   Orrery,
@@ -12,7 +12,7 @@ import {
 } from "./orrery.js";
 import { approach, flyTo, clearOrbit } from "./approach.js";
 import { WheelZoom } from "./wheel.js";
-import { MoonSystem } from "./moons.js";
+import { MoonSystem, moonBody } from "./moons.js";
 import { moonsOf } from "./satellites.js";
 import { animateModel } from "./motion.js";
 import * as THREE from "three";
@@ -37,7 +37,18 @@ export class SpaceScene {
     const scene = new SpaceScene(container, callbacks, galaxy, sky);
     const { renderer, camera } = scene;
     const { layer, curtain, beacon } = scene.ensureSystem();
+    // общие сетки и шейдеры готовим под компасом, карты поверхностей только по запросу
+    const standby = new THREE.Group();
+    scene.standby = standby;
+    for (const id of solarRoute) {
+      const model = makeObject(getObject(id), true);
+      model.name = id;
+      standby.add(model);
+    }
+    for (const parent of ["jupiter", "saturn"])
+      for (const moon of moonsOf(parent)) standby.add(moonBody(moon));
     await Promise.all([
+      renderer.compileAsync(standby, camera, scene.scene),
       renderer.compileAsync(scene.transit, scene.blackHoleCamera),
       renderer.compileAsync(scene.scene, camera),
       renderer.compileAsync(layer, camera),
@@ -45,10 +56,12 @@ export class SpaceScene {
     ]);
 
     // первый вызов render создаёт буферы орбит и загружает текстуры свечения
+    scene.spare = primeSurfaces(renderer);
     renderer.setScissor(0, 0, 1, 1);
     renderer.setScissorTest(true);
     beacon.visible = true;
     try {
+      renderer.render(standby, camera);
       renderer.render(layer, camera);
       renderer.render(curtain, camera);
     } finally {
@@ -269,8 +282,8 @@ export class SpaceScene {
   applyQuality() {
     const { width, height, quality } = this;
     const view = this.activeObject ? "orbit" : this.mode === "system" ? "system" : "map";
-    const level =
-      quality === "high" ? 2 : quality === "low" || this.flight?.light ? 0 : this.budget[view];
+    const autoLevel = solarRoute.includes(this.activeObject?.id) ? 1 : this.budget[view];
+    const level = quality === "high" ? 2 : quality === "low" || this.flight?.light ? 0 : autoLevel;
     const limit = level === 0 ? 0.78 : level === 2 ? 2 : view === "orbit" ? 1.4 : 1.2;
     const dpr = Math.min(
       devicePixelRatio,
@@ -338,7 +351,7 @@ export class SpaceScene {
     this.callbacks?.onApproach?.(false);
     this.system.dispose();
     this.scene.remove(this.system.group);
-    disposeGroup(this.system.group);
+    disposeGroup(this.system.group, this.spare);
     this.system = null;
     this.camera.near = 0.1;
     this.camera.updateProjectionMatrix();
@@ -553,7 +566,7 @@ export class SpaceScene {
     const entry = this.models.get(id);
     if (!entry) return;
     this.models.delete(id);
-    if (entry.ready) disposeGroup(entry.model);
+    if (entry.ready) disposeGroup(entry.model, this.spare);
     else entry.done.then(() => disposeGroup(entry.model));
   }
 
@@ -570,7 +583,9 @@ export class SpaceScene {
         break;
       }
     }
-    const model = makeObject(object);
+    const model = this.standby?.getObjectByName(object.id) || makeObject(object, true);
+    model.removeFromParent();
+    if (model.userData.loadMaps) model.userData.ready = model.userData.loadMaps(this.spare);
     const blackHole = object.model === "blackhole";
     entry = { model, ready: false };
     this.models.set(object.id, entry);
@@ -594,7 +609,7 @@ export class SpaceScene {
           if (!this.paused && texture.image?.width >= 1024)
             await new Promise(requestAnimationFrame);
           if (this.disposed || this.models.get(object.id) !== entry) return;
-          if (this.paused) this.renderer.initTexture(texture);
+          if (this.paused && texture.source.dataReady) this.renderer.initTexture(texture);
           else
             await uploadSurface(
               this.renderer,
@@ -623,6 +638,7 @@ export class SpaceScene {
       this.callbacks.onMoon,
       model.children[0].material.uniforms.satellites?.value,
       this.renderer,
+      this.spare,
     );
     system.show = true;
     return system;
@@ -630,14 +646,14 @@ export class SpaceScene {
 
   nearbyBodies() {
     const f = this.flight;
-    if (
-      !f?.galactic ||
-      !this.wheel ||
-      this.wheel.value < 0.62 ||
-      this.wheel.value !== this.wheel.target
-    )
-      return [];
+    if (!f?.galactic || !this.wheel || this.wheel.value < 0.62 || this.wheel.target > 1) return [];
     return frameSystem(this.orrery, f.wide, this.width, this.height);
+  }
+
+  nearbyMoons() {
+    if (!this.flight?.zoom || !this.system || !this.wheel || this.wheel.value < 1.6) return [];
+    const radius = this.activeObject.model === "saturn" ? 2 : 2.45;
+    return this.system.project(this.camera, this.width, this.height, radius, false);
   }
 
   // удерживаем под курсором точку плоскости, проходящей через центр вращения
@@ -696,7 +712,15 @@ export class SpaceScene {
       track: system.track,
     };
     this.inspectMoon(back ? "full" : id, "full", true);
-    this.flight = { lunar: true, manual: true, back, item, path: this.motion, initial };
+    this.flight = {
+      lunar: true,
+      manual: true,
+      back,
+      item,
+      path: this.motion,
+      initial,
+      aim: new THREE.Vector3(),
+    };
     this.motion = null;
     this.wheel = wheel;
     this.mode = "flight";
@@ -713,7 +737,11 @@ export class SpaceScene {
     else path.focus.copy(point);
     path.t = back ? 1 - t : t;
     flyTo(path, 0, this.camera.position, this.controls.target);
-    const aim = this.controls.target.clone().lerp(point, THREE.MathUtils.smoothstep(t, 0, 0.53));
+    const aim = this.flight.aim.lerpVectors(
+      this.controls.target,
+      point,
+      THREE.MathUtils.smoothstep(t, 0, 0.53),
+    );
     this.camera.lookAt(aim);
   }
 
@@ -785,8 +813,14 @@ export class SpaceScene {
       this.wheel = new WheelZoom(value, id, moon);
     }
     const wheel = this.wheel;
-    if (wheel.value <= 1 && id && delta > 0) wheel.id = id;
-    if (moon && delta > 0) wheel.moon = moon;
+    if (wheel.value <= 1 && wheel.target <= 1 && id && delta > 0) wheel.id = id;
+    if (moon && delta > 0 && wheel.target <= 2) {
+      wheel.moon = moon;
+      if (this.flight?.zoom) {
+        const item = this.system?.bodies.find((entry) => entry.moon.id === moon);
+        if (item) this.system.load(item, "map");
+      }
+    }
     wheel.push(delta, wheel.id === "system" ? 1 : 5);
     if (this.reducedMotion && wheel.target < (wheel.moon ? 3 : 2))
       wheel.target = delta > 0 ? Math.ceil(wheel.target) : Math.floor(wheel.target);
@@ -831,7 +865,9 @@ export class SpaceScene {
     if (f.zoom?.exit) return;
     const base = f.lunar ? 2 : f.zoom ? 1 : 0;
     const waiting = f.entry && !f.entry.ready && !f.prepared && !f.zoom?.back;
-    const value = wheel.step(dt, base, base + (waiting ? 0.27 : 1), this.reducedMotion);
+    // при медленной сети оставляем запас для плавной смены модели
+    const limit = waiting ? (f.zoom ? 0.78 : 0.27) : 1;
+    const value = wheel.step(dt, base, base + limit, this.reducedMotion, waiting);
     const t = value - base;
     if (f.galactic && wheel.target > 1 && !this.models.has(wheel.id))
       this.warm(getObject(wheel.id));
@@ -899,7 +935,7 @@ export class SpaceScene {
       wide: new THREE.PerspectiveCamera(28, this.camera.aspect, 0.1, 60000),
     };
     this.mode = "flight";
-    this.lastFrame = performance.now();
+    if (!manual) this.lastFrame = performance.now();
   }
 
   updateStars() {
@@ -1056,6 +1092,7 @@ export class SpaceScene {
       preview: new THREE.PerspectiveCamera(44, this.camera.aspect, 0.1, 6000),
       orientation,
       body: this.orrery.bodies.get(f.object.id),
+      blend: back ? 1 : 0,
     };
     if (!back) return;
     const zoom = f.zoom;
@@ -1101,7 +1138,7 @@ export class SpaceScene {
     }
     if (!f.manual)
       f.progress = Math.min(
-        f.entry.ready || back ? 1 : 0.065,
+        f.entry.ready || back ? 1 : 0.68,
         f.progress + Math.min(elapsed, 1) / 3.65,
       );
     if (f.progress === 1) {
@@ -1111,26 +1148,33 @@ export class SpaceScene {
     }
     const t = back ? 1 - f.progress : f.progress;
     const camera = this.camera;
-    if (!this.still) this.orrery.update(dt * (1 - THREE.MathUtils.smoothstep(t, 0, 0.45)));
+    if (!this.still && t < 0.45)
+      this.orrery.update(dt * (1 - THREE.MathUtils.smoothstep(t, 0, 0.45)));
     this.background.material.uniforms.uTime.value = this.time;
     if (!back && !f.prepared && f.entry.ready && t >= 0.066) {
       this.prepareOrbit(f.object);
       f.prepared = true;
     }
+    if (f.prepared) f.zoom.blend = Math.min(1, f.zoom.blend + dt / 0.16);
     const detail = this.activeObject ? camera : f.zoom.preview;
     if (detail.aspect !== camera.aspect) {
       detail.aspect = camera.aspect;
       detail.updateProjectionMatrix();
     }
-    wide.aspect = camera.aspect;
-    wide.updateProjectionMatrix();
-    systemLens(wide);
-    const eye = this.savedEye(camera.aspect);
+    if (f.zoom.aspect !== camera.aspect) {
+      f.zoom.aspect = camera.aspect;
+      wide.aspect = camera.aspect;
+      wide.updateProjectionMatrix();
+      systemLens(wide);
+      f.zoom.eye = this.savedEye(camera.aspect);
+      f.zoom.center = this.savedCenter(camera.aspect);
+    }
+    const eye = f.zoom.eye;
     const end = distance
       ? distance / Math.min(camera.aspect, 1)
       : this.orbitDistance(f.object) * Math.hypot(1, 0.3);
-    zoomCameras(t, wide, eye, body, detail, orientation, end, 0, this.savedCenter(camera.aspect));
-    this.orrery.fade(this.activeObject ? f.object.id : null, t);
+    zoomCameras(t, wide, eye, body, detail, orientation, end, 0, f.zoom.center);
+
     // звёздное поле сохраняет направление, пока меняется масштаб двух моделей
     const k = THREE.MathUtils.smootherstep(t, 0, 1);
     sky.aspect = camera.aspect;
@@ -1150,7 +1194,10 @@ export class SpaceScene {
     this.renderer.autoClear = true;
     this.scene.background = colour;
     this.background.layers.set(0);
-    if (t < 0.65) this.renderSystem(wide);
+    if (t < 0.65 || f.zoom.blend < 1) {
+      this.orrery.fade(f.object.id, t, 1, f.zoom.blend);
+      this.renderSystem(wide);
+    }
   }
 
   startPassage(flight) {
@@ -1304,7 +1351,7 @@ export class SpaceScene {
       this.forgetModel(flight.object.id);
     if (cancelled && flight?.moons && flight.moons !== this.system) {
       flight.moons.dispose();
-      disposeGroup(flight.moons.group);
+      disposeGroup(flight.moons.group, this.spare);
     }
     const pair = this.flight?.pair;
     if (!pair) return;
@@ -1412,7 +1459,7 @@ export class SpaceScene {
       };
     this.motion = null;
     this.callbacks.onApproach?.(false);
-    this.lastFrame = performance.now();
+    if (!manual) this.lastFrame = performance.now();
     this.flight = {
       object,
       progress: 0,
@@ -1429,6 +1476,15 @@ export class SpaceScene {
       const { entry } = this.flight;
       const moons = this.makeSystem(object, entry.model);
       this.flight.moons = moons;
+      if (this.mode === "system" && !navigator.connection?.saveData) {
+        const preferred =
+          this.wheel?.moon ||
+          (object.id === "jupiter" ? "europa" : object.id === "saturn" ? "titan" : null);
+        const target =
+          moons.bodies.find(({ moon }) => moon.id === preferred) ||
+          (moons.bodies.length === 1 ? moons.bodies[0] : null);
+        if (target) moons.load(target, "map");
+      }
       const programs = this.renderer.compileAsync(moons.group, this.camera, this.scene);
       const target = { model: entry.model, ready: false };
       target.done = Promise.all([entry.done, programs]).then(() => {
@@ -1604,15 +1660,21 @@ export class SpaceScene {
 
   frame(now) {
     const idle = !this.motion && !this.dragging && now > this.holdUntil;
-    const chart = this.mode === "map" || this.mode === "system" || this.flight?.galactic;
-    const limited = this.quality === "low" || (this.quality === "auto" && !chart);
+    const continuous =
+      this.mode === "map" ||
+      this.mode === "system" ||
+      this.flight?.galactic ||
+      this.flight?.zoom ||
+      this.flight?.lunar ||
+      (this.mode === "orbit" && solarRoute.includes(this.activeObject?.id));
+    const limited = this.quality === "low" || (this.quality === "auto" && !continuous);
     if ((idle || this.flight) && limited) {
       if (now + 0.6 < this.nextIdleFrame) return;
       const budget = 1000 / (this.quality === "low" && !this.flight ? 30 : 60);
       this.nextIdleFrame = (now - this.nextIdleFrame >= budget ? now : this.nextIdleFrame) + budget;
     } else this.nextIdleFrame = now;
     const frameSeconds = Math.max(0, (now - this.lastFrame) / 1000);
-    if (this.flight && !chart && this.quality === "auto" && !this.flight.light) {
+    if (this.flight && !continuous && this.quality === "auto" && !this.flight.light) {
       // одиночный долгий кадр при загрузке не меняет разрешение
       this.flight.slow = frameSeconds > 0.032 ? (this.flight.slow || 0) + 1 : 0;
       if (this.flight.slow >= 10) {
@@ -1630,7 +1692,7 @@ export class SpaceScene {
       this.callbacks.onFPS(fps);
       this.frames = 0;
       this.fpsStart = now;
-      if (!chart && !this.flight && this.quality === "auto" && this.budget[this.mode] === 1) {
+      if (!continuous && !this.flight && this.quality === "auto" && this.budget[this.mode] === 1) {
         this.slowFrames = fps < 39 ? this.slowFrames + 1 : 0;
         if (this.slowFrames >= 2 || fps < 24) {
           this.budget[this.mode] = 0;
@@ -1741,6 +1803,8 @@ export class SpaceScene {
     disposeGroup(this.scene);
     for (const entry of this.models.values())
       if (entry.model !== this.objectGroup) disposeGroup(entry.model);
+    for (const texture of this.spare) texture.dispose();
+    disposeGroup(this.standby);
     disposeGroup(this.transit);
     disposeGroup(this.blackHoleScene);
     this.renderer.dispose();
