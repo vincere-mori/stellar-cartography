@@ -18,9 +18,11 @@ export function randomGenerator(seed = 42) {
 
 export function particles(positions, colors, sizes, opacity = 1, soft = false) {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute("size", new THREE.Float32BufferAttribute(sizes, 1));
+  const attribute = (data, stride) =>
+    new THREE.BufferAttribute(data instanceof Float32Array ? data : new Float32Array(data), stride);
+  geometry.setAttribute("position", attribute(positions, 3));
+  geometry.setAttribute("color", attribute(colors, 3));
+  geometry.setAttribute("size", attribute(sizes, 1));
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uHeight: { value: 800 },
@@ -50,7 +52,8 @@ export function particles(positions, colors, sizes, opacity = 1, soft = false) {
   return new THREE.Points(geometry, material);
 }
 
-export function glow(color, size, opacity = 0.4) {
+let halo;
+function glowTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const context = canvas.getContext("2d");
@@ -62,9 +65,14 @@ export function glow(color, size, opacity = 0.4) {
   context.fillStyle = gradient;
   context.fillRect(0, 0, 128, 128);
   const texture = new THREE.CanvasTexture(canvas);
+  texture.userData.shared = true;
+  return texture;
+}
+export function glow(color, size, opacity = 0.4) {
+  halo ??= glowTexture();
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: texture,
+      map: halo,
       color,
       opacity,
       transparent: true,
@@ -184,7 +192,7 @@ export async function makeGalaxy() {
   const color = new THREE.Color(),
     dust = [new THREE.Color("#b2889e"), new THREE.Color("#628c96")];
   for (let i = 0; i < 39000; i++) {
-    if (i && i % 6000 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+    if (i && i % 6000 === 0) await yieldFrame();
     const bulge = i % 15 < 2;
     const r = bulge ? Math.pow(random(), 1.4) * 9 : 3 + Math.pow(random(), 0.75) * 37;
     const arm = i % 4;
@@ -273,36 +281,42 @@ const noiseGLSL = `
   float fbm(vec3 p){float n=0.,a=.5;for(int i=0;i<5;i++){n+=noise(p)*a;p=p*2.03+3.1;a*=.5;}return n;}
 `;
 
-function filaments(random) {
-  const positions = [],
-    colors = [],
-    sizes = [];
+function* filaments(random, incremental = false) {
   const hull = new THREE.IcosahedronGeometry(1, 4);
   const edges = new THREE.EdgesGeometry(hull);
   const vertices = edges.getAttribute("position");
-  const p = new THREE.Vector3();
+  const p = new THREE.Vector3(),
+    start = new THREE.Vector3(),
+    end = new THREE.Vector3();
+  const maxPoints = vertices.count * 136;
+  const positions = new Float32Array(maxPoints * 3),
+    colors = new Float32Array(maxPoints * 3),
+    sizes = new Float32Array(maxPoints);
+  let n = 0;
   for (let i = 0; i < vertices.count; i += 2) {
-    const start = new THREE.Vector3().fromBufferAttribute(vertices, i);
-    const end = new THREE.Vector3().fromBufferAttribute(vertices, i + 1);
+    if (incremental && i && i % 192 === 0) yield;
+    start.fromBufferAttribute(vertices, i);
+    end.fromBufferAttribute(vertices, i + 1);
     const bright = 0.35 + 0.65 * random() ** 2;
     const thickness = 0.026 + 0.075 * random();
     const phase = random() * 6.28;
     const split = random() > 0.4;
     for (let j = 0; j < 136; j++) {
       const t = j / 135;
+      p.lerpVectors(start, end, t).normalize();
+      const { x, y, z } = p;
+      const a =
+        Math.sin(11 * y + 6 * z) +
+        0.5 * Math.cos(28 * z - 13 * x) +
+        0.15 * Math.sin(78 * y + 22 * x);
+      const b =
+        Math.cos(8 * x + 9 * z) +
+        0.35 * Math.sin(23 * y + 13 * x) +
+        0.18 * Math.cos(77 * x + 42 * y);
+      const radius = 4.14 + 0.43 * Math.sin(7 * x + 3 * y + 6 * z) + 0.27 * a * b;
       for (let branch = 0; branch <= (split ? 1 : 0); branch++) {
-        p.lerpVectors(start, end, t).normalize();
-        const { x, y, z } = p;
         const fork = branch * Math.sin(t * Math.PI) * 0.17;
-        const a =
-          Math.sin(11 * y + 6 * z) +
-          0.5 * Math.cos(28 * z - 13 * x) +
-          0.15 * Math.sin(78 * y + 22 * x);
-        const b =
-          Math.cos(8 * x + 9 * z) +
-          0.35 * Math.sin(23 * y + 13 * x) +
-          0.18 * Math.cos(77 * x + 42 * y);
-        const r = 4.14 + 0.43 * Math.sin(7 * x + 3 * y + 6 * z) + 0.27 * a * b + fork;
+        const r = radius + fork;
         p.set(
           x * r - 0.35 * y * r + 0.24 * a - fork,
           y * r * 1.15 + 0.18 * b + fork * b,
@@ -312,22 +326,43 @@ function filaments(random) {
           bright *
           (0.61 + 0.29 * Math.sin(12 * t + phase + a) + random() * 0.15) *
           (branch ? 0.42 : 1);
-        positions.push(p.x, p.y, p.z);
-        colors.push(k, k * (0.31 + 0.23 * bright), k * 0.19);
-        sizes.push(thickness * (0.48 + random() * 0.63));
+        p.toArray(positions, n * 3);
+        colors[n * 3] = k;
+        colors[n * 3 + 1] = k * (0.31 + 0.23 * bright);
+        colors[n * 3 + 2] = k * 0.19;
+        sizes[n++] = thickness * (0.48 + random() * 0.63);
       }
     }
   }
   hull.dispose();
   edges.dispose();
-  const strands = particles(positions, colors, sizes, 0.48);
+  const strands = particles(
+    positions.subarray(0, n * 3),
+    colors.subarray(0, n * 3),
+    sizes.subarray(0, n),
+    0.48,
+  );
   strands.renderOrder = 2;
   return strands;
 }
 
-function makeNebula(type) {
-  const seed = { orion: 31, crab: 152, eagle: 852, pleiades: 451 }[type];
-  const random = randomGenerator(seed);
+const seeds = { orion: 31, crab: 152, eagle: 852, pleiades: 451 };
+
+export function yieldFrame() {
+  return globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0));
+}
+export async function prepareCrab() {
+  const random = randomGenerator(seeds.crab);
+  const stream = filaments(random, true);
+  let part = stream.next();
+  while (!part.done) {
+    await yieldFrame();
+    part = stream.next();
+  }
+  return makeNebula("crab", random, part.value);
+}
+
+function makeNebula(type, random = randomGenerator(seeds[type]), strands) {
   const group = new THREE.Group();
   const cloud = makeCloud(type);
   cloud.renderOrder = 1;
@@ -344,7 +379,7 @@ function makeNebula(type) {
     [2, -2.5, 0],
     [0, 3.1, 0],
   ];
-  if (type === "crab") group.add(filaments(random));
+  if (type === "crab") group.add(strands ?? filaments(random).next().value);
   const anchors = {
     orion: [
       [-0.98, 0.64, 1.23],
@@ -500,9 +535,10 @@ export const blackHoleFragment = `
     float trans=1.;
     bool hit=false;
     for(int i=0;i<128;i++){
-      float r=length(p);
-      if(r<1.05){hit=true;break;}
-      if(r>11.&&dot(p,v)>0.)break;
+      float r2=dot(p,p);
+      if(r2<1.05*1.05){hit=true;break;}
+      if(r2>121.&&dot(p,v)>0.)break;
+      float r=sqrt(r2);
       float stepSize=clamp((r-1.)*.102,.028,1.5);
       vec3 angular=cross(p,v);
       v=normalize(v-1.5*dot(angular,angular)*p/(r*r*r*r*r)*stepSize);

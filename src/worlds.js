@@ -244,10 +244,15 @@ function allocate(renderer, texture) {
   renderer.initTexture(texture);
 }
 
-export async function uploadSurface(renderer, texture, cancelled) {
+export async function uploadSurface(renderer, texture, cancelled, immediate = false) {
   const bytesPerFrame = 2 * 1024 * 1024;
-  if (!texture.isDataTexture || texture.image.data.byteLength <= bytesPerFrame) {
+  if (
+    !texture.isDataTexture ||
+    texture.image.data.byteLength <= bytesPerFrame ||
+    (immediate && texture.source.dataReady)
+  ) {
     renderer.initTexture(texture);
+    if (texture.userData.surface) texture.image.data = null;
     return;
   }
   const { width, height, data } = texture.image;
@@ -265,6 +270,8 @@ export async function uploadSurface(renderer, texture, cancelled) {
       texture.generateMipmaps = end === height;
       renderer.copyTextureToTexture(strip, texture, null, offset.set(0, y));
     }
+    // после последней полосы полноразмерный буфер процессору уже не нужен
+    if (texture.userData.surface) texture.image.data = null;
   } finally {
     texture.generateMipmaps = true;
     texture.mipmaps = [];
@@ -277,6 +284,7 @@ export async function surfaceMap(name, version = "", spare) {
   const url = new URL("../assets/" + name + ".webp", import.meta.url);
   if (version) url.searchParams.set("v", version);
   const map = await loadTexture(url, spare);
+  if (map.isDataTexture) map.userData.surface = true;
   map.wrapS = THREE.RepeatWrapping;
   map.anisotropy = 4;
   return map;

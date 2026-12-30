@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { sphere, setDetail } from "../src/spheres.js";
 import { uploadSurface } from "../src/worlds.js";
 import { getObject } from "../src/catalog.js";
-import { makeObject, disposeGroup } from "../src/models.js";
+import { makeObject, disposeGroup, prepareCrab } from "../src/models.js";
 import { SpaceScene } from "../src/scene.js";
 
 test("distant bodies share coarse grids and regain full detail on approach", () => {
@@ -96,7 +96,7 @@ test("only sustained slow frames in auto mode reduce detail in flight", () => {
   }
 });
 
-for (const stage of ["galactic", "zoom", "lunar"])
+for (const stage of ["galactic", "zoom", "lunar", "deep"])
   test(stage + " flight keeps the refresh rate and resolution", () => {
     const scene = Object.create(SpaceScene.prototype);
     let frames = 0;
@@ -151,4 +151,59 @@ test("moon disposal returns the reserved texture once and releases its CPU copy"
   assert.equal(spare[0], map);
   assert.equal(map.image.data, null);
   assert.equal(map.source.dataReady, false);
+});
+
+test("preparing the Crab in batches preserves every filament and background star", async (t) => {
+  const previous = globalThis.document;
+  const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  t.after(() => {
+    if (previous) globalThis.document = previous;
+    else delete globalThis.document;
+  });
+  const staged = await prepareCrab();
+  const direct = makeObject(getObject("crab"));
+  const points = (group) => group.children.filter((child) => child.isPoints);
+  const clouds = points(staged);
+  assert.equal(clouds[0].geometry.attributes.position.count, 164288);
+  for (const [i, mesh] of points(direct).entries()) {
+    for (const attr of ["position", "size", "color"])
+      assert.deepEqual(
+        clouds[i].geometry.attributes[attr].array,
+        mesh.geometry.attributes[attr].array,
+      );
+  }
+  const sprites = staged.children.filter((child) => child.isSprite);
+  assert.equal(new Set(sprites.map((sprite) => sprite.material.map)).size, 1);
+  assert.equal(sprites[0].material.map.userData.shared, true);
+  disposeGroup(direct);
+  disposeGroup(staged);
+});
+
+test("only decoded surfaces drop the CPU copy after the final transfer", async (t) => {
+  const old = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (cb) => cb(0);
+  t.after(() => {
+    if (old) globalThis.requestAnimationFrame = old;
+    else delete globalThis.requestAnimationFrame;
+  });
+  for (const immediate of [true, false]) {
+    let rows = 0;
+    const texture = new THREE.DataTexture(new Uint8Array(1024 * 1024 * 4), 1024, 1024);
+    texture.userData.surface = true;
+    const renderer = {
+      initTexture(tex) {
+        assert.ok(tex.image.data);
+        if (immediate) rows += tex.image.height;
+      },
+      copyTextureToTexture(strip, tex) {
+        assert.ok(tex.image.data);
+        rows += strip.image.height;
+      },
+    };
+    await uploadSurface(renderer, texture, () => false, immediate);
+    assert.equal(rows, 1024);
+    assert.equal(texture.image.data, null);
+    assert.equal(texture.image.width, 1024);
+  }
 });

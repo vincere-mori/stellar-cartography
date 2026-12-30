@@ -22,17 +22,20 @@ import {
   makeGalaxy,
   makeBackground,
   makeObject,
+  prepareCrab,
+  yieldFrame,
   disposeGroup,
   glow,
   blackHoleFragment,
 } from "./models.js";
-import { getObject, mapId, mapObjects, solarRoute } from "./catalog.js";
+import { getObject, mapId, mapObjects, solarRoute, atlasOrder } from "./catalog.js";
 
 export class SpaceScene {
   static async create(container, callbacks) {
-    const [galaxy, sky] = await Promise.all([
+    const [galaxy, sky, crab] = await Promise.all([
       makeGalaxy(),
       new THREE.TextureLoader().loadAsync(new URL("../assets/deep.webp", import.meta.url).href),
+      prepareCrab(),
     ]);
     const scene = new SpaceScene(container, callbacks, galaxy, sky);
     const { renderer, camera } = scene;
@@ -40,8 +43,11 @@ export class SpaceScene {
     // общие сетки и шейдеры готовим под компасом, карты поверхностей только по запросу
     const standby = new THREE.Group();
     scene.standby = standby;
-    for (const id of solarRoute) {
-      const model = makeObject(getObject(id), true);
+    for (const id of atlasOrder) {
+      const object = getObject(id);
+      if (object.model === "blackhole") continue;
+      const model = id === "crab" ? crab : makeObject(object, true);
+      if (id === "sun" || id === "proxima" || object.category === "nebula") await yieldFrame();
       model.name = id;
       standby.add(model);
     }
@@ -49,6 +55,7 @@ export class SpaceScene {
       for (const moon of moonsOf(parent)) standby.add(moonBody(moon));
     await Promise.all([
       renderer.compileAsync(standby, camera, scene.scene),
+      renderer.compileAsync(scene.blackHoleScene, scene.blackHoleCamera),
       renderer.compileAsync(scene.transit, scene.blackHoleCamera),
       renderer.compileAsync(scene.scene, camera),
       renderer.compileAsync(layer, camera),
@@ -61,7 +68,9 @@ export class SpaceScene {
     renderer.setScissorTest(true);
     beacon.visible = true;
     try {
+      renderer.render(scene.scene, camera);
       renderer.render(standby, camera);
+      renderer.render(scene.blackHoleScene, scene.blackHoleCamera);
       renderer.render(layer, camera);
       renderer.render(curtain, camera);
     } finally {
@@ -567,7 +576,7 @@ export class SpaceScene {
     if (!entry) return;
     this.models.delete(id);
     if (entry.ready) disposeGroup(entry.model, this.spare);
-    else entry.done.then(() => disposeGroup(entry.model));
+    else entry.done.then(() => disposeGroup(entry.model, this.disposed ? undefined : this.spare));
   }
 
   warm(object) {
@@ -609,13 +618,12 @@ export class SpaceScene {
           if (!this.paused && texture.image?.width >= 1024)
             await new Promise(requestAnimationFrame);
           if (this.disposed || this.models.get(object.id) !== entry) return;
-          if (this.paused && texture.source.dataReady) this.renderer.initTexture(texture);
-          else
-            await uploadSurface(
-              this.renderer,
-              texture,
-              () => this.disposed || this.models.get(object.id) !== entry,
-            );
+          await uploadSurface(
+            this.renderer,
+            texture,
+            () => this.disposed || this.models.get(object.id) !== entry,
+            this.paused,
+          );
         }
         entry.ready = true;
       })
@@ -1664,6 +1672,7 @@ export class SpaceScene {
       this.mode === "map" ||
       this.mode === "system" ||
       this.flight?.galactic ||
+      this.flight?.deep ||
       this.flight?.zoom ||
       this.flight?.lunar ||
       (this.mode === "orbit" && solarRoute.includes(this.activeObject?.id));

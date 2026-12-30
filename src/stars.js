@@ -6,7 +6,7 @@ const noise = `
   uniform highp sampler3D uField;
   float noise(vec3 p){
     vec3 f=fract(p);
-    return texture(uField,(floor(p)+f*f*(3.-2.*f)+.5)/64.).r;
+    return textureLod(uField,(floor(p)+f*f*(3.-2.*f)+.5)/64.,0.).r;
   }
   float fbm(vec3 p){
     float n=0.,a=.5;
@@ -42,6 +42,8 @@ function surface() {
   }
   float spot(vec3 p, vec3 center,float r,float grain){
     vec3 q=(p-normalize(center))/r;
+    // за краем полутени результат нулевой даже при максимальном смещении
+    if(dot(q,q)>2.09)return 0.;
     float d=length(q)+.37*(grain-.5)+.18*(noise(p*175.)-.5);
     float rays=noise(normalize(q)*38.+d*3.+grain*1.7);
     rays=mix(rays,noise(normalize(q)*85.+grain*2.),.34);
@@ -61,7 +63,8 @@ function surface() {
     float facula=smoothstep(.54,.77,lanes);
     float micro=noise(p*662.+drift*.78);
     vec3 g=q*mix(298.,183.,uRed)+.74*folds+drift*.29+.22*(micro-.5);
-    float granules=mix(cells(g),.53,smoothstep(.5,1.95,length(fwidth(g))));
+    float blend=smoothstep(.5,1.95,length(fwidth(g)));
+    float granules=blend>=1. ? .53 : mix(cells(g),.53,blend);
     float dark=spot(p,vec3(-.23,.27,1.),.061,folds);
     dark=max(dark,spot(p,vec3(-.15,.25,1.),.026,folds));
     dark=max(dark,spot(p,vec3(.46,.53,1.),.043,folds));
