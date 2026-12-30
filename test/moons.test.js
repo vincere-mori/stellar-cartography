@@ -78,7 +78,7 @@ test("close views follow the chosen terrain through a quarter turn, pause and re
     };
     scene.system.update(0);
     scene.inspectMoon(moon.id, "close");
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 64; i++) {
       scene.followMoon(0.0625, 0.0625);
       if (scene.motion) scene.advance(0.0625);
     }
@@ -95,5 +95,21 @@ test("close views follow the chosen terrain through a quarter turn, pause and re
     assert.equal(scene.controls.minDistance, 2.86);
     assert.equal(scene.controls.target.length(), 0);
     assert.equal(scene.motion, null);
+  }
+});
+
+test("switching Titan's spectrum preserves a manually framed view", () => {
+  const scene = Object.create(SpaceScene.prototype);
+  const titan = { moon: moonsOf("saturn").find((m) => m.id === "titan") };
+  scene.mode = "orbit";
+  scene.system = { bodies: [titan], focus: titan, mode: "full" };
+  scene.camera = new THREE.PerspectiveCamera();
+  scene.camera.position.set(2.5, 3.6, 7.1);
+  const eye = scene.camera.position.clone();
+  for (const mode of ["infrared", "close"]) {
+    scene.inspectMoon("titan", mode);
+    assert.equal(scene.system.mode, mode);
+    assert.ok(scene.camera.position.equals(eye));
+    assert.ok(!scene.motion);
   }
 });

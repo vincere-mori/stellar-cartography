@@ -150,7 +150,7 @@ export function makeEarth() {
   shell(2.463, clouds, { transparent: true, depthWrite: false });
   shell(2.54, air, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   group.userData.ready = Promise.all(
-    ["earth-map", "earth-lights", "earth-clouds"].map(surfaceMap),
+    ["earth-map", "earth-lights", "earth-clouds"].map((name) => surfaceMap(name)),
   ).then(([day, lights, weather]) => {
     uniforms.dayMap.value = day;
     uniforms.lights.value = lights;

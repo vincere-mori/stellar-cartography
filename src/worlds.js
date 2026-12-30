@@ -95,13 +95,13 @@ const fragmentShader = `
     vec3 surface=n;
     if(zoom>0.){
     #if defined(JUPITER) || defined(NEPTUNE)
-      vec2 p = (uv-vec2(.53333,.37778))*vec2(39.,28.5);
+      vec2 p = vec2(fract(uv.x-.03333)-.5,uv.y-.37778)*vec2(39.,28.5);
       float radius=length(p);
       float core=1.-smoothstep(.76,1.46,radius);
       float a = 7.*radius+.12*uTime+.46*curls(p*4.);
       vec2 rolled = mat2(cos(a),sin(a),-sin(a),cos(a))*p;
       float threads=curls(rolled*19.+curls(rolled*8.)*1.8);
-      vec2 q=p*vec2(10.,37.);
+      vec2 q=vec2(62.*sin(longitude)+31.*cos(longitude),p.y*37.+2.*cos(longitude));
       q.y+=2.7*curls(q*.23);
       float streaks=curls(q+vec2(0.,1.7*curls(q*.61)));
       #ifdef JUPITER
@@ -112,7 +112,8 @@ const fragmentShader = `
         base+=(streaks*.095+core*.049*threads)*zoom;
       #endif
     #else
-      vec2 q=uv*vec2(13400.,6700.);
+      float az=uv.x*6.283185;
+      vec2 q=vec2(2133.*sin(az),uv.y*6700.+1347.*cos(az));
       float powder=curls(q)+.45*curls(q*4.);
       vec3 blur=textureLod(albedo,uv,1.5).rgb;
       base+=zoom*(.073*powder+.46*(base-blur));
@@ -159,8 +160,9 @@ const fragmentShader = `
   }`;
 
 // карты загружаются только при выборе объекта
-export async function surfaceMap(name) {
+export async function surfaceMap(name, version = "") {
   const url = new URL("../assets/" + name + ".webp", import.meta.url);
+  if (version) url.searchParams.set("v", version);
   const map = await new THREE.TextureLoader().loadAsync(url.href);
   map.wrapS = THREE.RepeatWrapping;
   map.anisotropy = 4;

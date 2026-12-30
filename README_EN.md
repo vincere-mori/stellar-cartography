@@ -11,7 +11,7 @@
 
 ## Moons
 
-Click Europa in [Jupiter’s orbit](https://vincere-mori.github.io/stellar-cartography/#jupiter/full) to follow it. If a moon is behind its planet, open [Спутники](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons) and select its name. Scroll or pinch to zoom. Esc returns to the planet.
+Choose Europa in [Jupiter’s orbit](https://vincere-mori.github.io/stellar-cartography/#jupiter/full), then fly to Io. You can rotate the camera and zoom during the flight. When a moon is behind its planet, select its thumbnail or find it in the catalogue. The [orbital view](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons) shows all four moons. Esc takes you back to Jupiter.
 
 [![The four Galilean moons](docs/orbits.jpg)](https://vincere-mori.github.io/stellar-cartography/#jupiter/moons)
 
@@ -163,13 +163,13 @@ For [Earth](src/earth.js), Mercury and Venus, save these files in the same folde
 python scripts/planets.py path/to/maps
 ```
 
-For the [moons](src/moons.js), download the USGS mosaics into the same folder using their original filenames. Europa and Titan use illustrative colours. Missing polar coverage is filled from adjacent rows. The terrain of Deimos and Titania and the plumes on Io and Enceladus are simulated.
+For the [moons](src/moons.js), download the NASA and USGS mosaics into the same folder using their original filenames. Titan uses Cassini imagery at 938 nm (NASA/JPL-Caltech/University of Arizona). Europa and Titan use illustrative colours. Missing polar coverage is filled from adjacent rows. The terrain of Deimos and Titania and the plumes on Io and Enceladus are simulated.
 
-| Moon | USGS mosaic |
+| Moon | NASA or USGS mosaic |
 | --- | --- |
 | [Europa](https://astrogeology.usgs.gov/search/map/europa_voyager_galileo_ssi_global_mosaic_500m) | [Europa_Voyager_GalileoSSI_global_mosaic_500m.tif](https://planetarymaps.usgs.gov/mosaic/Europa_Voyager_GalileoSSI_global_mosaic_500m.tif) |
 | [Io](https://astrogeology.usgs.gov/search/map/io_galileo_ssi_global_color_merge_mosaic_1km) | [Io_Galileo_SSI_Global_Mosaic_ClrMerge_1km.tif](https://planetarymaps.usgs.gov/mosaic/Io_Galileo_SSI_Global_Mosaic_ClrMerge_1km.tif) |
-| [Titan](https://astrogeology.usgs.gov/search/map/titan_cassini_iss_global_mosaic_4005m) | [Titan_ISS_P19658_Mosaic_Global_4km.tif](https://planetarymaps.usgs.gov/mosaic/Titan_ISS_P19658_Mosaic_Global_4km.tif) |
+| [Titan](https://science.nasa.gov/resource/titan-mosaic-the-surface-under-the-haze/) | [PIA22770.tif](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/p/i/a/PIA22770.tif) |
 | [Ganymede](https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_global_mosaic_1km) | [Ganymede_Voyager_GalileoSSI_global_mosaic_1km.tif](https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_global_mosaic_1km.tif) |
 | [Callisto](https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km) | [Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif](https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif) |
 | [Phobos](https://astrogeology.usgs.gov/search/map/phobos_mars_express_src_global_mosaic_12m) | [Phobos_ME_SRC_Mosaic_Global_16ppd.tif](https://planetarymaps.usgs.gov/mosaic/Phobos_ME_SRC_Mosaic_Global_16ppd.tif) |

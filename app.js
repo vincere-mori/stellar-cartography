@@ -85,7 +85,7 @@ function toggleCinema() {
 
 const labels = new Map();
 const origin = () => state.arrived || "sun";
-const picture = (id) => `./assets/${id}.webp`;
+const picture = (id) => `./assets/${id}.webp?v=passage1`;
 
 for (const object of objects) {
   const button = document.createElement("button");
@@ -167,10 +167,10 @@ function renderCatalog() {
     .join("");
   const query = $("#search").value.trim().toLowerCase();
   const results =
-    filter === "all" || filter === "solar"
+    filter === "all" || filter === "solar" || filter === "satellite"
       ? satellites.filter(
           (m) =>
-            m.id !== "moon" &&
+            (m.id !== "moon" || filter === "satellite") &&
             (m.name + " " + m.id + " спутник " + getObject(m.parent).name)
               .toLowerCase()
               .includes(query),
@@ -194,6 +194,36 @@ function markView(index) {
     button.setAttribute("aria-pressed", String(button.dataset.view === String(index)));
 }
 
+function showSystem(planet, moon, wide) {
+  const dock = $("#system-nav");
+  const items = planet ? moonsOf(planet.id) : [];
+  dock.classList.toggle("multi-moon", Boolean(moon && items.length > 1));
+  dock.hidden = !items.length;
+  if (dock.hidden) return;
+  if (dock.dataset.parent !== planet.id) {
+    dock.dataset.parent = planet.id;
+    dock.innerHTML = [planet, ...items]
+      .map(
+        (item) =>
+          `<button data-target="${item.id}" aria-label="Перейти к объекту ${item.name}"><img src="${picture(item.id)}" alt=""><span>${item.name}</span></button>`,
+      )
+      .join("");
+  }
+  for (const button of dock.children) {
+    const selected = button.dataset.target === (moon?.id || planet.id) && !wide;
+    button.setAttribute("aria-current", String(selected));
+  }
+}
+
+$("#system-nav").onclick = (event) => {
+  const button = event.target.closest("button");
+  if (!button || state.mode !== "orbit") return;
+  const id = button.dataset.target;
+  if (id === state.selected) planetView();
+  else seeMoon(id);
+  button.focus({ preventScroll: true });
+};
+
 function activeMoon() {
   return state.mode === "orbit" ? scene?.system?.focus?.moon : null;
 }
@@ -205,8 +235,10 @@ function seeMoon(id, mode = "full") {
   syncUI();
   const suffix = mode === "full" ? "" : "/" + mode;
   history.replaceState(null, "", "#" + state.selected + "/" + id + suffix);
-  const selected = $('#views [aria-pressed="true"]') || $("#views button");
-  selected?.focus({ preventScroll: true });
+  if (document.activeElement === document.body || document.activeElement?.hidden) {
+    const selected = $('#views [aria-pressed="true"]') || $("#views button");
+    selected?.focus({ preventScroll: true });
+  }
 }
 
 function showViews(object) {
@@ -228,7 +260,10 @@ function showViews(object) {
       (moon.id === "titan" ? '<button data-zoom="infrared">Под дымкой</button>' : "");
   } else if (wide) {
     group.innerHTML = system
-      .map((m) => '<button data-moon="' + m.id + '">' + m.name + "</button>")
+      .map(
+        (m) =>
+          `<button class="pick-moon" data-moon="${m.id}"><img src="${picture(m.id)}" alt="">${m.name}</button>`,
+      )
       .join("");
   } else {
     group.innerHTML =
@@ -249,7 +284,7 @@ function planetView(index = 0) {
 }
 
 $("#views").onclick = (event) => {
-  const { moon, zoom, view } = event.target.dataset;
+  const { moon, zoom, view } = event.target.closest("button")?.dataset || {};
   if (moon) return seeMoon(moon);
   if (zoom) return seeMoon(activeMoon().id, zoom);
   if (view != null) planetView(Number(view));
@@ -295,6 +330,7 @@ function syncUI() {
   document.body.dataset.mode = state.mode;
   document.title = `${orbit ? moon?.name || object.name : "Млечный Путь"} | Stellar Cartography`;
   showViews(orbit ? object : null);
+  showSystem(orbit ? object : null, moon, scene?.system?.wide);
   $("#rotate").setAttribute("aria-pressed", String(!!scene?.rotating()));
   if (scene) markStill(scene.still);
   $("#detail-sigil").innerHTML = glyph(objects.indexOf(object));
@@ -469,6 +505,7 @@ async function init() {
     scene = await SpaceScene.create($("#scene"), {
       onLabels: renderLabels,
       onMoon: seeMoon,
+      onApproach: (moving) => document.body.classList.toggle("approaching", moving),
       onStill: markStill,
       onRotation: (value) => $("#rotate").setAttribute("aria-pressed", String(value)),
       onFPS: (fps) => ($("#fps").textContent = fps + " FPS"),

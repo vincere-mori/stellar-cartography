@@ -1626,3 +1626,472 @@ body:not([data-mode="orbit"]) .moon-label {
     width: 106px;
   }
 }
+
+/* На орбите переключаем спутники, не закрывая вид планеты */
+#system-nav {
+  position: absolute;
+  left: var(--gap);
+  top: calc(50% - var(--lift) / 2);
+  transform: translateY(-50%);
+  z-index: 2;
+  display: grid;
+  gap: 5px;
+  color: var(--gold);
+  isolation: isolate;
+}
+#system-nav:before {
+  content: "";
+  position: absolute;
+  inset: 22px auto 22px 19px;
+  width: 1px;
+  background: linear-gradient(transparent, #c2ceb866 15% 85%, transparent);
+  z-index: -1;
+}
+#system-nav button {
+  justify-content: start;
+  gap: 16px;
+  padding: 0 8px 0 3px;
+  min-height: 48px;
+  color: #b9c9ca;
+  font: 500 19px/1 var(--serif);
+  text-shadow:
+    0 0 6px #000,
+    0 2px 14px #000;
+  transition: color 0.25s;
+}
+#system-nav img {
+  width: 32px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 0 0 4px #8aa9a931;
+  transition:
+    transform 0.35s,
+    box-shadow 0.35s;
+}
+#system-nav button:first-child {
+  margin-bottom: 9px;
+}
+#system-nav button:is(:hover, [aria-current="true"]) {
+  color: #f7d496;
+}
+#system-nav button[aria-current="true"] img {
+  transform: scale(1.11);
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 0 0 4px #efd194c9,
+    0 0 19px #ddae5940;
+}
+#system-nav button:hover img {
+  transform: scale(1.12);
+}
+#system-nav button[aria-current="true"]:after {
+  content: "";
+  position: absolute;
+  left: -10px;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: var(--gold);
+  box-shadow: 0 0 9px #efc78777;
+}
+#system-nav button:focus-visible,
+.moon-label:focus-visible {
+  border-radius: 22px;
+}
+button:focus-visible,
+a:focus-visible {
+  outline-color: #abeadcbb;
+  border-radius: 7px;
+}
+#views button:focus-visible,
+nav button:focus-visible {
+  outline: 0;
+  background: linear-gradient(transparent, #a5ecdb18);
+  box-shadow: inset 0 -2px var(--ice);
+}
+header {
+  background: linear-gradient(180deg, #01060ded, transparent);
+}
+nav button {
+  font-weight: 400;
+  color: #b9c4c8;
+}
+nav button[aria-current="page"]:before {
+  content: "";
+  position: absolute;
+  inset: auto 4px 3px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e4bf7eab, transparent);
+}
+nav button[aria-current="page"]:after {
+  bottom: 1px;
+}
+.utilities button,
+.tools button {
+  transition:
+    color 0.25s,
+    box-shadow 0.25s,
+    background 0.25s;
+  border-radius: 50%;
+}
+.tools button:is(:hover, :focus-visible),
+.utilities button:is(:hover, :focus-visible) {
+  background: #0b1823d9;
+  color: var(--gold);
+  box-shadow:
+    inset 0 0 0 1px #e6c78e50,
+    0 0 16px #5d9ab01a;
+}
+.tools button:after {
+  content: attr(aria-label);
+  position: absolute;
+  pointer-events: none;
+  right: 115%;
+  background: linear-gradient(90deg, transparent, #030b13ec 12%, #030b13ec);
+  font:
+    400 12px/1.5 Golos,
+    sans-serif;
+  color: #f5ecd9;
+  white-space: nowrap;
+  padding: 5px 12px 5px 26px;
+  border-right: 1px solid var(--hair);
+  opacity: 0;
+  transform: translateX(5px);
+  transition:
+    transform 0.24s,
+    opacity 0.24s;
+}
+@media (hover: hover) and (min-width: 761px) {
+  .tools button:is(:hover, :focus-visible):after {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0.25s;
+  }
+}
+.moon-label {
+  transition: opacity 0.35s;
+}
+.approaching .moon-label {
+  opacity: 0;
+  pointer-events: none;
+}
+.moon-label span {
+  font: 500 17px/1.2 var(--serif);
+  color: #ecf2e7;
+  text-shadow:
+    0 1px 3px #01050d,
+    0 0 6px #000,
+    0 0 8px #000;
+}
+.moon-label:before {
+  content: "";
+  position: absolute;
+  width: var(--ring, 40px);
+  height: var(--ring, 40px);
+  border: 1px solid #f4d3979c;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(1.18);
+  transition:
+    opacity 0.23s,
+    transform 0.23s;
+}
+.moon-label:is(:focus-visible, :hover):before {
+  opacity: 1;
+  transform: none;
+}
+footer {
+  background: linear-gradient(transparent, #03070de8 45%, var(--ink) 85%);
+  padding-bottom: max(env(safe-area-inset-bottom), 2.9vh);
+}
+footer .insignia {
+  position: relative;
+}
+footer .insignia > i {
+  display: none;
+}
+.meridian {
+  position: absolute;
+  bottom: 0;
+  width: min(410px, 86vw);
+  height: auto;
+  mask-image: linear-gradient(90deg, transparent, #000 21%, #000 79%, transparent);
+  color: #e6c78e7a;
+  stroke-width: 0.8;
+}
+footer .insignia .meridian {
+  width: min(410px, 86vw);
+  height: auto;
+  filter: none;
+}
+.meridian path:nth-child(2) {
+  opacity: 0.68;
+}
+.meridian path:last-child {
+  fill: var(--gold);
+  stroke: none;
+}
+#detail-sigil {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(1px);
+}
+#detail-sigil svg {
+  height: 25px;
+}
+#detail-name {
+  font-weight: 500;
+  font-size: clamp(36px, 6.5vh, 67px);
+  line-height: 1.1;
+  letter-spacing: 0.018em;
+}
+#views button {
+  font-size: 14px;
+  font-weight: 400;
+  color: #b8c5ca;
+  transition: color 0.25s ease;
+}
+#views button[aria-pressed="true"] {
+  color: #f4d7a6;
+}
+#views button[aria-pressed="true"]:before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 3px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d7b378c2, transparent);
+}
+#views button[aria-pressed="true"]:after {
+  bottom: 1px;
+}
+#views [data-moon="moons"] {
+  color: var(--ice);
+}
+#views [data-moon="moons"]:before {
+  content: "";
+  width: 14px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  transform: rotate(-32deg);
+}
+#views [data-moon="moons"]:after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  position: absolute;
+  background: currentColor;
+  box-shadow: 0 0 6px #a5ecdb66;
+  left: 15px;
+  border-radius: 50%;
+}
+[data-mode="orbit"] .commands {
+  margin-top: 8px;
+}
+.commands button:not(#launch) {
+  font-size: 13px;
+}
+#launch {
+  text-shadow: 0 0 10px #8dead653;
+  color: #c9eee2;
+  background: radial-gradient(ellipse, #1946416e, transparent 70%);
+}
+#launch:before {
+  border-color: #accfc176;
+}
+#launch:after {
+  border-color: #dfbd7e55;
+}
+#launch-label:before,
+#launch-label:after {
+  box-shadow: 0 0 10px #cba56462;
+}
+.sibling img {
+  box-shadow:
+    0 0 0 4px var(--ink),
+    0 0 0 5px #e6c78e47,
+    0 0 0 10px #1b273029;
+}
+.sibling:is(:hover, :focus-visible) img {
+  box-shadow:
+    0 0 0 4px var(--ink),
+    0 0 0 5px #edd1a08c,
+    0 0 24px #79989048;
+}
+.sibling .sibling-name {
+  font-size: 20px;
+}
+#filters {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  justify-items: start;
+  gap: 2px 10px;
+}
+#filters button[aria-pressed="true"] {
+  color: var(--gold);
+}
+#catalog .row img {
+  outline: 1px solid #a6babc42;
+  outline-offset: 3px;
+}
+#catalog .row:is(:hover, :focus-visible) span {
+  color: var(--ice);
+}
+@media (max-width: 999px), (max-height: 580px) {
+  #system-nav {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #views button {
+    font-size: 13px;
+  }
+  #views [data-moon="moons"]:before,
+  #views [data-moon="moons"]:after {
+    display: none;
+  }
+  #detail-name {
+    font-size: clamp(28px, 6.1vw, 39px);
+  }
+  .meridian {
+    opacity: 0.8;
+  }
+  .moon-label span {
+    font-size: 14px;
+  }
+  .commands button:not(#launch) {
+    font-size: 12px;
+  }
+}
+@media (max-width: 540px) {
+  footer .insignia .meridian {
+    width: 64vw;
+  }
+  #views button {
+    font-size: 12px;
+  }
+  #detail-name {
+    font-size: clamp(26px, 8.2vw, 35px);
+  }
+  .commands {
+    gap: 8px;
+  }
+  .tools button {
+    min-width: 40px;
+  }
+  #views:has(button:nth-child(6)) button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+}
+@media (max-height: 680px) {
+  #detail-name {
+    font-size: 30px;
+  }
+  footer {
+    padding-bottom: max(env(safe-area-inset-bottom), 8px);
+  }
+  [data-mode="orbit"] .commands {
+    margin-top: 2px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #detail-name {
+    font-size: 24px;
+  }
+  #views button {
+    font-size: 11px;
+  }
+  .commands button:not(#launch) {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #system-nav img,
+  .moon-label,
+  .moon-label:before,
+  .tools button:after {
+    transition: none;
+  }
+}
+
+@media (min-width: 1000px) and (min-height: 581px) {
+  body:has(#system-nav.multi-moon) .sibling img {
+    display: none;
+  }
+}
+#views .pick-moon {
+  min-width: 64px;
+}
+#views .pick-moon img {
+  display: none;
+}
+@media (max-width: 999px) and (min-height: 600px) {
+  #views .pick-moon {
+    flex-direction: column;
+    gap: 5px;
+    min-height: 56px;
+    width: 19vw;
+    max-width: 88px;
+  }
+  #views .pick-moon img {
+    display: block;
+    width: 29px;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 2px var(--ink),
+      0 0 0 3px #8aa9a959;
+  }
+}
+@media (max-width: 560px) and (min-height: 745px) {
+  body:not(.cinematic) #system-nav.multi-moon {
+    display: flex;
+    left: 50%;
+    top: auto;
+    bottom: calc(193px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    gap: 0;
+  }
+  #system-nav.multi-moon:before {
+    inset: 21px 8% auto;
+    width: auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #c2ceb866 15% 85%, transparent);
+  }
+  #system-nav button,
+  #system-nav button:first-child {
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 7px 0 0;
+    margin: 0;
+    width: min(18vw, 74px);
+    text-shadow:
+      0 1px 3px #000,
+      0 0 8px #000,
+      0 0 14px #000;
+    min-height: 62px;
+    gap: 10px;
+    font-size: 15px;
+  }
+  #system-nav button[aria-current="true"]:after {
+    display: none;
+  }
+  #system-nav img {
+    width: 28px;
+  }
+}
+@media (max-width: 382px) {
+  #views:has(button:nth-child(5)) {
+    max-width: 269px;
+    gap: 0 10px;
+  }
+  #views:has(button:nth-child(5)) button {
+    font-size: 12px;
+  }
+}

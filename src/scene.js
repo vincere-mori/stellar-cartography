@@ -1,3 +1,4 @@
+import { approach, flyTo, clearOrbit } from "./approach.js";
 import { MoonSystem } from "./moons.js";
 import { moonsOf } from "./satellites.js";
 import { animateModel } from "./motion.js";
@@ -77,8 +78,7 @@ export class SpaceScene {
     this.controls.autoRotateSpeed = 0.3;
     this.controls.addEventListener("start", () => {
       this.dragging = true;
-      if (this.motion?.offset) this.advance();
-      this.motion = null;
+      if (!this.motion?.offset) this.motion = null;
       this.holdUntil = performance.now() + 3500;
     });
     this.controls.addEventListener("end", () => {
@@ -243,8 +243,7 @@ export class SpaceScene {
     this.controls.autoRotate = value && this.mode === "orbit";
   }
   zoom(multiplier) {
-    if (this.motion?.offset) this.advance();
-    this.motion = null;
+    if (!this.motion?.offset) this.motion = null;
     if (this.mode === "flight") return;
     this.holdUntil = performance.now() + 3000;
     const offset = this.camera.position.clone().sub(this.controls.target);
@@ -259,6 +258,7 @@ export class SpaceScene {
 
   clearMoons() {
     if (!this.system) return;
+    this.callbacks?.onApproach?.(false);
     this.system.dispose();
     this.scene.remove(this.system.group);
     disposeGroup(this.system.group);
@@ -271,11 +271,26 @@ export class SpaceScene {
     const system = this.system;
     if (!system || this.mode !== "orbit") return;
     const item = system.bodies.find((entry) => entry.moon.id === id);
+    // при смене спектра оставляем тот же участок Титана в кадре
+    if (
+      id === "titan" &&
+      system.focus === item &&
+      (mode === "infrared" || (mode === "close" && system.mode === "infrared"))
+    ) {
+      system.mode = mode;
+      return;
+    }
     const wide = id === "moons";
     const center = new THREE.Vector3();
     const aspect = Math.min(1, this.camera.aspect);
     const offset = new THREE.Vector3(0, 0.3, 1);
     this.view = "full";
+    const source =
+      !this.motion &&
+      system.focus &&
+      this.controls.target.distanceToSquared(system.focus.body.position) < 1e-7
+        ? system.focus
+        : null;
     system.focus = item;
     system.mode = mode;
     system.track = mode === "close" && (id === "io" || id === "europa");
@@ -294,7 +309,9 @@ export class SpaceScene {
         else offset.set(0.21, 0.28, 1);
         offset.applyQuaternion(body.quaternion);
       }
-      offset.setLength(moon.size * (close ? 2.17 : 4.3 / aspect));
+      const closeDistance = id === "titan" ? 2.55 / Math.pow(aspect, 0.82) : 2.17;
+      offset.setLength(moon.size * (close ? closeDistance : 4.3 / aspect));
+      clearOrbit(offset, system.axis, moon.axis, moon.parent === "saturn" ? 2.25 : 2.82);
       this.controls.minDistance = moon.size * (moon.parent === "mars" ? 1.36 : 1.17);
       system.load(item, "map");
     } else {
@@ -305,15 +322,16 @@ export class SpaceScene {
         offset.setLength(max * Math.max(2.8, 2.94 / aspect));
       } else offset.multiplyScalar(this.orbitDistance(this.activeObject));
     }
-    this.motion = {
-      from: this.camera.position.clone(),
-      to: center.clone().add(offset),
-      origin: this.controls.target.clone(),
-      focus: center,
-      t: 0,
+    this.motion = approach(
+      this.camera.position,
+      this.controls.target,
+      center,
       offset,
-      minDistance: this.controls.minDistance,
-    };
+      system.axis,
+      source,
+      this.controls.minDistance,
+    );
+    this.callbacks?.onApproach?.(!this.paused && !this.reducedMotion);
     this.controls.minDistance = 0.04;
     if (this.reducedMotion || this.paused) this.advance();
   }
@@ -321,14 +339,17 @@ export class SpaceScene {
   followMoon(step, elapsed) {
     const system = this.system;
     system.update(step, this.still || this.paused ? 0 : elapsed);
+    if (this.motion?.source) this.motion.origin.copy(this.motion.source.body.position);
     if (!system.focus || this.flight) return;
     const point = system.focus.body.position;
     const offset = this.motion?.offset || this.camera.position.sub(this.controls.target);
-    if (system.track)
-      offset.applyAxisAngle(system.axis, (step * 2 * Math.PI) / system.focus.moon.seconds);
+    if (system.track) {
+      const spin = (step * 2 * Math.PI) / system.focus.moon.seconds;
+      offset.applyAxisAngle(system.axis, spin);
+      if (this.motion) this.motion.spin += spin;
+    }
     if (this.motion) {
       this.motion.focus.copy(point);
-      this.motion.to.copy(point).add(this.motion.offset);
     } else {
       this.camera.position.add(point);
       this.controls.target.copy(point);
@@ -339,6 +360,7 @@ export class SpaceScene {
     if (this.mode !== "orbit") return;
     if (this.system) {
       if (!view && (this.system.focus || this.system.wide)) return this.inspectMoon("full");
+      this.callbacks?.onApproach?.(false);
       this.system.focus = null;
       this.system.wide = false;
       this.system.show = !view;
@@ -366,7 +388,16 @@ export class SpaceScene {
 
   advance(dt = Infinity) {
     const m = this.motion;
-    m.t = Math.min(1, m.t + dt * (m.offset ? 0.78 : 1.32));
+    if (m.offset) {
+      flyTo(m, dt, this.camera.position, this.controls.target);
+      if (m.t === 1) {
+        this.controls.minDistance = m.minDistance;
+        this.motion = null;
+        this.callbacks?.onApproach?.(false);
+      }
+      return;
+    }
+    m.t = Math.min(1, m.t + dt * 1.32);
     const k = m.t * m.t * (3 - 2 * m.t);
     const radius = THREE.MathUtils.lerp(m.from.length(), m.to.length(), k);
     const a = m.from.clone().normalize();
@@ -374,10 +405,7 @@ export class SpaceScene {
     const rotation = new THREE.Quaternion().slerp(arc, k);
     this.camera.position.copy(a).applyQuaternion(rotation).multiplyScalar(radius);
     this.controls.target.lerpVectors(m.origin, m.focus, k);
-    if (m.t === 1) {
-      if (m.minDistance) this.controls.minDistance = m.minDistance;
-      this.motion = null;
-    }
+    if (m.t === 1) this.motion = null;
   }
 
   resetView() {
@@ -748,6 +776,7 @@ export class SpaceScene {
                 : 0;
       if (this.camera.position.length() < min) {
         this.camera.position.setLength(min);
+        this.motion?.previous?.subVectors(this.camera.position, this.controls.target);
         this.camera.lookAt(this.controls.target);
       }
     }

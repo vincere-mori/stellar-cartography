@@ -1,4 +1,4 @@
-"""Карты для окрестностей планет. Исходные мозаики USGS лежат в папке из первого аргумента"""
+"""Карты для окрестностей планет. Мозаики NASA и USGS лежат в папке из первого аргумента"""
 
 import sys
 from pathlib import Path
@@ -13,7 +13,7 @@ Image.MAX_IMAGE_PIXELS = 240_000_000
 files = {
     "europa": "Europa_Voyager_GalileoSSI_global_mosaic_500m.tif",
     "io": "Io_Galileo_SSI_Global_Mosaic_ClrMerge_1km.tif",
-    "titan": "Titan_ISS_P19658_Mosaic_Global_4km.tif",
+    "titan": "PIA22770.tif",
     "ganymede": "Ganymede_Voyager_GalileoSSI_global_mosaic_1km.tif",
     "callisto": "Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
     "phobos": "Phobos_ME_SRC_Mosaic_Global_16ppd.tif",
@@ -27,6 +27,9 @@ def mosaic(name, width):
     path = source / Path(files[name]).name
     with Image.open(path) as tile:
         data = np.asarray(tile.resize((width, width // 2), Image.Resampling.LANCZOS)).copy()
+
+    if name == "titan":
+        return Image.fromarray(data)
 
     # полярные пробелы заполняем отражением ближайших строк со снимками
     level = data if data.ndim == 2 else data.max(axis=2)
@@ -45,10 +48,10 @@ def colorize(name, tile):
         soft = np.asarray(tile.filter(ImageFilter.GaussianBlur(1.15)), dtype="f")
         fine = a - soft
         level = Image.fromarray((np.abs(fine) * 4).clip(0, 255).astype("uint8"))
-        gain = 1 - .8 * smooth((np.asarray(level.filter(ImageFilter.BoxBlur(14)), dtype="f") - 6) / 32)
+        gain = 1 - .91 * smooth((np.asarray(level.filter(ImageFilter.BoxBlur(10)), dtype="f") - 5) / 22)
         detail = soft - np.asarray(tile.filter(ImageFilter.GaussianBlur(5)))
-        y = (soft - 127) * 1.08 + 149 + fine * gain + detail * .4
-        rust = smooth((143 - soft - detail * 1.75) / 63)
+        y = (soft - 127) * 1.08 + 149 + fine * gain + detail * .32 * gain
+        rust = smooth((143 - soft - detail * (1.18 + .5 * gain)) / 63)
         return np.stack([y * 1.05 + rust * 26, y - rust * 7, y * .945 - rust * 27], axis=2)
     if name == "io":
         gray = a.mean(axis=2, keepdims=True)
@@ -56,19 +59,20 @@ def colorize(name, tile):
     if name == "triton":
         return a
     if name == "titan":
-        # тонкий облачный слой скрывает перепады яркости на полюсах
-        y = np.abs(np.linspace(-1, 1, a.shape[0], dtype="f"))[:, None]
-        haze = smooth((y - .29) / .42)
-        blurred = np.asarray(tile.filter(ImageFilter.GaussianBlur(38)), dtype="f")
-        a += haze * (170 - blurred) * .67
-        a += haze * (171 - a) * .47
+        # калиброванное альбедо Cassini ISS на длине волны 938 нм
+        detail = a - np.asarray(tile.filter(ImageFilter.GaussianBlur(3)))
+        light = np.clip((a - 9) / 231, 0, 1)
+        return np.stack([
+            27 + 214 * light,
+            18 + 185 * light**1.07,
+            15 + 139 * light**1.18,
+        ], axis=2) + .45 * detail[..., None]
     tint, contrast, base = {
         "phobos": ([1, .88, .79], .76, 119),
         "ganymede": ([1.04, .985, .92], 1.4, 138),
         "callisto": ([.99, .94, .93], 1.42, 98),
         "rhea": ([1, .99, .96], 1.38, 168),
         "enceladus": ([.9, .97, 1], 1.48, 205),
-        "titan": ([1, .81, .56], .98, 141),
     }[name]
     return ((a - np.median(a)) * contrast + base)[..., None] * tint
 
@@ -90,14 +94,26 @@ def terrain(name):
     return (shade + (116 if name == "deimos" else 148))[..., None] * [1, .93, .87]
 
 
+def seal_globe(color):
+    height, width = color.shape[:2]
+    # распределяем разницу яркости по узкой полосе, сохраняя фактуру
+    span = width // 64
+    weight = smooth(1 - np.arange(span, dtype="f") / span)
+    delta = (color[:, :1] - color[:, -1:]) / 2
+    color[:, :span] -= delta * weight[None, :, None]
+    color[:, -span:] += delta * weight[None, ::-1, None]
+    # в точке полюса все долготы сходятся
+    rows = max(3, height // 120)
+    blend = smooth(np.arange(rows, dtype="f") / rows)[:, None, None]
+    for side in (1, -1):
+        pole = color[::side][:rows]
+        pole[:] = pole.mean(axis=1, keepdims=True) * (1 - blend) + pole * blend
+
+
 def save(name, color):
+    seal_globe(color)
     pixels = np.clip(color, 2, 253).astype("uint8")
     height, width = pixels.shape[:2]
-    for i in range(10):
-        t = .5 * (1 - i / 10)
-        left, right = pixels[:, i].copy(), pixels[:, -1-i].copy()
-        pixels[:, i] = left * (1 - t) + right * t
-        pixels[:, -1-i] = right * (1 - t) + left * t
     tile = Image.fromarray(pixels)
     tile.save(assets / (name + "-map.webp"), quality=92 if width > 2048 else 85, method=5)
     tile.resize((256, 128), Image.Resampling.LANCZOS).save(assets / (name + "-low.webp"), quality=78)
@@ -115,9 +131,10 @@ def save(name, color):
     )
 
 
-for name in [*files, "deimos", "titania"]:
+for name in sys.argv[2:] or [*files, "deimos", "titania"]:
     width = 4096 if name in ("europa", "io", "titan") else 2048
     save(name, colorize(name, mosaic(name, width)) if name in files else terrain(name))
 
-with Image.open(assets / "moon-map.webp") as moon:
-    moon.resize((256, 128), Image.Resampling.LANCZOS).save(assets / "moon-low.webp", quality=78)
+if len(sys.argv) == 2:
+    with Image.open(assets / "moon-map.webp") as moon:
+        moon.resize((256, 128), Image.Resampling.LANCZOS).save(assets / "moon-low.webp", quality=78)

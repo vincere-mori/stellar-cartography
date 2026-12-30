@@ -28,7 +28,8 @@ const lighting = `
 const surface =
   lighting +
   `
- uniform sampler2D albedo;
+ uniform sampler2D albedo,preview;
+ uniform float mapBlend;
  uniform float offset,closeView;
  void main(){
    vec3 p=normalize(local);
@@ -37,6 +38,7 @@ const surface =
    vec3 light=sun();
    vec2 uv=uvMap+vec2(offset,0.);
    vec3 rock=texture2D(albedo,uv).rgb;
+   if(mapBlend<1.)rock=mix(texture2D(preview,uv).rgb,rock,mapBlend);
    float grain=texture3(p*635.)-.5;
    float detail=texture3(p*133.)-.5;
    float value=dot(rock,vec3(.28,.59,.13));
@@ -87,11 +89,11 @@ const haze =
    vec3 n=normalize(normalEye);
    float c=clamp(dot(n,normalize(eye)),0.,1.);
    float h=1.-sqrt(1.-c*c);
-   float day=smoothstep(-.46,.59,dot(n,sun()));
-   vec3 tint=mix(vec3(.23,.53,1.),vec3(1.,.75,.39),smoothstep(.007,.021,h));
+   float day=smoothstep(-.45,.62,dot(n,sun())-.15);
+   vec3 tint=mix(vec3(.31,.63,1.),vec3(1.,.73,.395),smoothstep(.009,.034,h));
    float detached=exp(-abs(h-.013)*390.);
-   float opacity=(.72*smoothstep(.001,.036,h)+.23*detached)*(1.-smoothstep(.033,.096,h));
-   gl_FragColor=vec4(tint*(.044+day),opacity*(1.-infrared*.88));
+   float opacity=(smoothstep(.004,.044,h)+.19*detached)*(1.-smoothstep(.046,.14,h));
+   gl_FragColor=vec4(tint*(.044+day),min(opacity,1.)*(1.-infrared));
  }`;
 
 // частицы летят по коротким баллистическим дугам над Пеле и южным полюсом Энцелада
@@ -166,6 +168,8 @@ function moonBody(moon) {
   }
   const uniforms = {
     albedo: { value: null },
+    preview: { value: null },
+    mapBlend: { value: 0 },
     field: { value: turbulence() },
     clock: { value: 0 },
     infrared: { value: 0 },
@@ -274,12 +278,14 @@ export class MoonSystem {
   load(entry, resolution) {
     const hi = resolution === "map";
     if (hi && entry.hd) return entry.hd;
-    const task = surfaceMap(entry.moon.id + "-" + resolution)
+    const task = surfaceMap(entry.moon.id + "-" + resolution, "passage1")
       .then((texture) => {
-        const slot = entry.body.material.uniforms.albedo;
-        if (this.disposed || (!hi && slot.value)) return texture.dispose();
-        slot.value?.dispose();
-        slot.value = texture;
+        const u = entry.body.material.uniforms;
+        if (this.disposed || (!hi && u.albedo.value)) return texture.dispose();
+        if (hi) {
+          u.albedo.value = texture;
+          if (!u.preview.value) u.mapBlend.value = 1;
+        } else u.preview.value = texture;
       })
       .catch((error) => {
         console.warn("Не удалось загрузить текстуру", entry.moon.name, error);
@@ -300,6 +306,13 @@ export class MoonSystem {
       }
       const u = body.material.uniforms;
       u.clock.value = this.time;
+      if (u.albedo.value && u.mapBlend.value < 1) {
+        u.mapBlend.value = dt === 0 ? 1 : Math.min(1, u.mapBlend.value + dt * 3);
+        if (u.mapBlend.value === 1) {
+          u.preview.value?.dispose();
+          u.preview.value = null;
+        }
+      }
       const showSurface = item === this.focus && this.mode === "infrared";
       const blend = dt === 0 ? 1 : 1 - Math.exp(-6 * dt);
       u.infrared.value = THREE.MathUtils.lerp(u.infrared.value, showSurface ? 1 : 0, blend);
@@ -308,15 +321,16 @@ export class MoonSystem {
         item === this.focus && this.mode === "close" ? 1 : 0,
         blend,
       );
-      line.visible = !this.focus && this.show;
-      line.material.opacity = this.wide ? 0.27 : 0.092;
-      if (!line.visible) button.hidden = true;
+      const opacity = this.focus || !this.show ? 0 : this.wide ? 0.31 : 0.115;
+      line.material.opacity = THREE.MathUtils.lerp(line.material.opacity, opacity, blend);
+      line.visible = line.material.opacity > 0.003;
+      if (this.focus || !this.show) button.hidden = true;
     }
   }
 
   project(camera, width, height, planetRadius) {
     if (!this.show || this.focus) return;
-    const occupied = [];
+    const visible = [];
     const ray = new THREE.Vector3();
     const projected = new THREE.Vector3();
     for (const { body, button, moon } of this.bodies) {
@@ -336,19 +350,51 @@ export class MoonSystem {
         projected.z > 1 ||
         projected.z < -1 ||
         x < 10 ||
+        (width >= 1000 && x < 170 && Math.abs(y - height * 0.5) < 170) ||
         x > width - 10 ||
         y < 60 ||
         y > height - 55;
       button.hidden = hide;
       if (hide) continue;
+      visible.push({ x, y, size, button });
+    }
+
+    // сначала ставим подписи у нижних спутников, оставляя место соседям
+    visible.sort((a, b) => b.y - a.y);
+    const occupied = [];
+    for (const { x, y, size, button } of visible) {
       const label = button.firstChild;
-      const shift = Math.max(38 - x, Math.min(0, width - 38 - x));
-      const above = occupied.some(([u, v]) => Math.abs(u - x) < 70 && Math.abs(v - y) < 43);
-      label.style.left = (22 + shift).toFixed(1) + "px";
-      occupied.push([x, y]);
+      const left = THREE.MathUtils.clamp(x, 40, width - 40);
+      const gap = size + 15;
+      const candidates = [
+        [left, y + gap],
+        [left, y - gap],
+        [x - size - 45, y],
+        [x + size + 45, y],
+      ];
+      const spot = candidates.find(
+        ([u, v]) =>
+          u >= 39 &&
+          u <= width - 39 &&
+          v > 58 &&
+          v < height - 57 &&
+          !occupied.some(([a, b]) => Math.abs(a - u) < 82 && Math.abs(b - v) < 23) &&
+          !visible.some(
+            (m) =>
+              m.button !== button &&
+              Math.abs(m.x - u) < 40 + m.size &&
+              Math.abs(m.y - v) < 12 + m.size,
+          ),
+      );
+      label.hidden = !spot;
+      if (spot) {
+        occupied.push(spot);
+        label.style.left = (22 + spot[0] - x).toFixed(1) + "px";
+        label.style.top = (12 + spot[1] - y).toFixed(1) + "px";
+      }
+      button.style.setProperty("--ring", Math.max(32, 2 * size + 11).toFixed(1) + "px");
       button.style.transform =
         "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-50%)";
-      label.style.top = (above ? -size - 3 : 22 + size + 5).toFixed(1) + "px";
     }
   }
 

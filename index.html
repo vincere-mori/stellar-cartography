@@ -11,36 +11,37 @@
     <title>Stellar Cartography</title>
     <link rel="preload" as="image" href="./assets/milky-way.webp" />
     <link rel="preload" as="image" href="./assets/deep.webp" />
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=moons4" />
-    <link rel="stylesheet" href="./style.css?v=moons4" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=passage3" />
+    <link rel="stylesheet" href="./style.css?v=passage3" />
     <script type="importmap">
       {
         "imports": {
-          "./src/satellites.js": "./src/satellites.js?v=moons4",
-          "./src/moons.js": "./src/moons.js?v=moons4",
-          "./src/icons.js": "./src/icons.js?v=moons4",
-          "./src/stars.js": "./src/stars.js?v=moons4",
-          "./src/earth.js": "./src/earth.js?v=moons4",
-          "./src/motion.js": "./src/motion.js?v=moons4",
-          "./src/worlds.js": "./src/worlds.js?v=moons4",
-          "./src/catalog.js": "./src/catalog.js?v=moons4",
-          "./src/glyphs.js": "./src/glyphs.js?v=moons4",
-          "./src/saturn.js": "./src/saturn.js?v=moons4",
-          "./src/views.js": "./src/views.js?v=moons4",
+          "./src/approach.js": "./src/approach.js?v=passage3",
+          "./src/satellites.js": "./src/satellites.js?v=passage3",
+          "./src/moons.js": "./src/moons.js?v=passage3",
+          "./src/icons.js": "./src/icons.js?v=passage3",
+          "./src/stars.js": "./src/stars.js?v=passage3",
+          "./src/earth.js": "./src/earth.js?v=passage3",
+          "./src/motion.js": "./src/motion.js?v=passage3",
+          "./src/worlds.js": "./src/worlds.js?v=passage3",
+          "./src/catalog.js": "./src/catalog.js?v=passage3",
+          "./src/glyphs.js": "./src/glyphs.js?v=passage3",
+          "./src/saturn.js": "./src/saturn.js?v=passage3",
+          "./src/views.js": "./src/views.js?v=passage3",
           "three": "./vendor/three.module.js",
-          "./src/intro.js": "./src/intro.js?v=moons4",
-          "./src/state.js": "./src/state.js?v=moons4",
-          "./src/scene.js": "./src/scene.js?v=moons4",
-          "./src/models.js": "./src/models.js?v=moons4",
-          "./src/transit.js": "./src/transit.js?v=moons4",
-          "./src/nebula.js": "./src/nebula.js?v=moons4"
+          "./src/intro.js": "./src/intro.js?v=passage3",
+          "./src/state.js": "./src/state.js?v=passage3",
+          "./src/scene.js": "./src/scene.js?v=passage3",
+          "./src/models.js": "./src/models.js?v=passage3",
+          "./src/transit.js": "./src/transit.js?v=passage3",
+          "./src/nebula.js": "./src/nebula.js?v=passage3"
         }
       }
     </script>
-    <link rel="modulepreload" href="./app.js?v=moons4" />
-    <link rel="modulepreload" href="./src/intro.js?v=moons4" />
-    <link rel="modulepreload" href="./src/glyphs.js?v=moons4" />
-    <link rel="modulepreload" href="./src/scene.js?v=moons4" />
+    <link rel="modulepreload" href="./app.js?v=passage3" />
+    <link rel="modulepreload" href="./src/intro.js?v=passage3" />
+    <link rel="modulepreload" href="./src/glyphs.js?v=passage3" />
+    <link rel="modulepreload" href="./src/scene.js?v=passage3" />
     <link rel="modulepreload" href="./vendor/three.module.js" />
     <link rel="modulepreload" href="./vendor/three.core.js" />
   </head>
@@ -52,7 +53,7 @@
     </dialog>
     <header>
       <button class="brand" aria-label="Stellar Cartography, вернуться к карте">
-        <img src="./assets/favicon.svg?v=moons4" alt="" />
+        <img src="./assets/favicon.svg?v=passage3" alt="" />
         <span>Stellar<small>Cartography</small></span>
       </button>
       <nav aria-label="Навигация">
@@ -86,6 +87,7 @@
     <main>
       <div id="scene"></div>
       <div id="labels" aria-label="Объекты на карте"></div>
+      <div class="hud" id="system-nav" role="group" aria-label="Планета и спутники" hidden></div>
       <div class="location hud">
         <button id="return-map"><span data-icon="back"></span>К карте</button>
       </div>
@@ -142,7 +144,15 @@
       <div id="toast" role="status"></div>
     </main>
     <footer>
-      <div class="insignia"><i></i><span id="detail-sigil"></span><i></i></div>
+      <div class="insignia">
+        <svg class="meridian" viewBox="0 0 420 40" aria-hidden="true">
+          <path d="M4 12 Q106 30 188 28 M232 28 Q314 30 416 12" />
+          <path
+            d="M10 5.7v9M16.25 6.5v3M22.5 7.4v3M28.75 8.2v3M35 9.0v6M41.25 9.8v3M47.5 10.5v3M53.75 11.3v3M60 11.9v9M66.25 12.6v3M72.5 13.2v3M78.75 13.8v3M85 14.4v6M91.25 14.9v3M97.5 15.5v3M103.75 16.0v3M110 16.4v9M116.25 16.9v3M122.5 17.3v3M128.75 17.6v3M135 18.0v6M141.25 18.3v3M147.5 18.6v3M153.75 18.9v3M160 19.1v9M166.25 19.3v3M172.5 19.5v3M178.75 19.6v3M185 19.8v6M235 19.8v6M241.25 19.6v3M247.5 19.5v3M253.75 19.3v3M260 19.1v9M266.25 18.9v3M272.5 18.6v3M278.75 18.3v3M285 18.0v6M291.25 17.6v3M297.5 17.3v3M303.75 16.9v3M310 16.4v9M316.25 16.0v3M322.5 15.5v3M328.75 14.9v3M335 14.4v6M341.25 13.8v3M347.5 13.2v3M353.75 12.6v3M360 11.9v9M366.25 11.3v3M372.5 10.5v3M378.75 9.8v3M385 9.0v6M391.25 8.2v3M397.5 7.4v3M403.75 6.5v3M410 5.7v9"
+          />
+          <path d="M177 28 L182 25 187 28 182 31Z M243 28 L238 25 233 28 238 31Z" /></svg
+        ><i></i><span id="detail-sigil"></span><i></i>
+      </div>
       <h2 id="detail-name" aria-live="polite"></h2>
       <button id="previous-object" class="sibling" aria-keyshortcuts="ArrowLeft">
         <span data-icon="back"></span><img alt="" /><span class="sibling-name"></span>
@@ -172,7 +182,7 @@
         <input
           type="search"
           id="search"
-          placeholder="Название или номер, например M42"
+          placeholder="Планета, спутник или номер Мессье"
           aria-label="Найти объект"
           autofocus
         />
@@ -180,7 +190,8 @@
       <div id="filters" role="group" aria-label="Показать в каталоге">
         <button data-filter="all" aria-pressed="true">Все</button>
         <button data-filter="solar" aria-pressed="false">Солнечная система</button
-        ><button data-filter="star" aria-pressed="false">Звёзды</button>
+        ><button data-filter="satellite" aria-pressed="false">Спутники</button>
+        <button data-filter="star" aria-pressed="false">Звёзды</button>
 
         <button data-filter="nebula" aria-pressed="false">Туманности</button>
         <button data-filter="blackhole" aria-pressed="false">Центр</button>
@@ -279,6 +290,6 @@
       <h2 id="render-error-text"></h2>
       <button id="retry">Попробовать снова</button>
     </dialog>
-    <script type="module" src="./app.js?v=moons4"></script>
+    <script type="module" src="./app.js?v=passage3"></script>
   </body>
 </html>
